@@ -161,7 +161,7 @@ export default function AdminLayout() {
 
       <div className="eh-main">
         <header className="eh-topbar">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 240, position: "relative" }}>
+          <div className="eh-topbar-search">
             <button
               type="button"
               className="eh-btn eh-btn-secondary eh-btn-sm eh-mobile-only"
@@ -170,7 +170,7 @@ export default function AdminLayout() {
               <Menu size={16} />
             </button>
 
-            <form onSubmit={handleGlobalSearch} style={{ display: "flex", gap: 6, flex: 1, maxWidth: 380 }}>
+            <form onSubmit={handleGlobalSearch} style={{ display: "flex", gap: 6, flex: 1, minWidth: 0, maxWidth: 380 }}>
               <input
                 className="eh-input"
                 placeholder="Search events, users, UTR, teams..."
@@ -252,7 +252,7 @@ export default function AdminLayout() {
             )}
           </div>
 
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="eh-topbar-actions">
             <button
               type="button"
               className="eh-btn eh-btn-secondary eh-btn-sm"
@@ -260,14 +260,13 @@ export default function AdminLayout() {
               disabled={refreshingCache}
               title="Flush Redis log buffer, clear admin cache & reload current view"
             >
-              <RefreshCw size={14} className={refreshingCache ? "animate-spin" : ""} />
+              <RefreshCw size={14} className={refreshingCache ? "eh-spin" : ""} />
               {refreshingCache ? "Syncing..." : "Sync & Refresh"}
             </button>
 
-            <form onSubmit={handleTraceSubmit} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <form onSubmit={handleTraceSubmit} className="eh-trace-form">
               <input
-                className="eh-input mono"
-                style={{ width: 230, fontSize: 12 }}
+                className="eh-input mono eh-trace-input"
                 placeholder="Trace by requestId..."
                 value={traceId}
                 onChange={(e) => setTraceId(e.target.value)}
