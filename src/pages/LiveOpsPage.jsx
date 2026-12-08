@@ -13,10 +13,13 @@ export default function LiveOpsPage() {
   const [banReason, setBanReason] = useState("")
   const [pausedEventsInput, setPausedEventsInput] = useState("")
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     setErr("")
     try {
-      const [liveRes, rlRes] = await Promise.all([adminApi.get("/ops/live"), adminApi.get("/ops/rate-limits")])
+      const [liveRes, rlRes] = await Promise.all([
+        adminApi.get("/ops/live", { params: forceRefresh ? { refresh: "true" } : {} }),
+        adminApi.get("/ops/rate-limits")
+      ])
       const live = liveRes.data?.data || null
       setData(live)
       setRateLimits(rlRes.data?.data || {})
@@ -32,6 +35,12 @@ export default function LiveOpsPage() {
 
   useEffect(() => {
     load()
+  }, [load])
+
+  useEffect(() => {
+    const onRefresh = () => load(true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
   }, [load])
 
   useEffect(() => {
@@ -81,7 +90,7 @@ export default function LiveOpsPage() {
             {paused ? <Play size={14} /> : <Pause size={14} />}
             {paused ? "Resume 15s" : "Pause"}
           </button>
-          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={load}>
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)}>
             <RefreshCw size={14} /> Refresh
           </button>
         </div>

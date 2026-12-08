@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { ChevronDown, ChevronUp, ExternalLink, Filter, Pin, PinOff, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronUp, ExternalLink, Filter, Pin, PinOff, RefreshCw, Trash2 } from "lucide-react"
 import adminApi from "../api/adminApi"
 import StepUpModal from "../components/StepUpModal"
 
@@ -27,7 +27,7 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
   const [includePinned, setIncludePinned] = useState(false)
   const [stepUpState, setStepUpState] = useState({ open: false, action: "", target: null, summary: "", mode: "" })
 
-  const loadLogs = useCallback(async (cursor = null, append = false) => {
+  const loadLogs = useCallback(async (cursor = null, append = false, forceRefresh = false) => {
     setLoading(true)
     setError("")
     try {
@@ -36,6 +36,7 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
         if (v) params[k] = v
       })
       if (cursor) params.cursor = cursor
+      if (forceRefresh) params.refresh = "true"
       const res = await adminApi.get("/logs", { params })
       const d = res.data?.data || {}
       setItems((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []))
@@ -49,6 +50,12 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
 
   useEffect(() => {
     loadLogs(null, false)
+  }, [loadLogs])
+
+  useEffect(() => {
+    const onRefresh = () => loadLogs(null, false, true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
   }, [loadLogs])
 
   const startDryRunDelete = async () => {
@@ -114,7 +121,10 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
               : "Main application traffic only (admin portal requests excluded)."}
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => loadLogs(null, false, true)} disabled={loading}>
+            <RefreshCw size={14} /> Refresh
+          </button>
           <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={startDryRunDelete}>
             <Trash2 size={14} /> Delete Filtered
           </button>

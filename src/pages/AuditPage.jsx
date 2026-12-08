@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react"
+import { RefreshCw } from "lucide-react"
 import adminApi from "../api/adminApi"
 
 export default function AuditPage() {
@@ -9,10 +10,11 @@ export default function AuditPage() {
   const [expandedId, setExpandedId] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
     try {
       const params = { page, limit: 25 }
+      if (forceRefresh) params.refresh = "true"
       Object.entries(filters).forEach(([k, v]) => {
         if (v) params[k] = v
       })
@@ -29,9 +31,20 @@ export default function AuditPage() {
     load()
   }, [load])
 
+  useEffect(() => {
+    const onRefresh = () => load(true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
+  }, [load])
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Admin Audit Trail (Append-Only)</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Admin Audit Trail (Append-Only)</h1>
+        <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)} disabled={loading}>
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
 
       <div className="eh-card" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
         <input className="eh-input" placeholder="Admin Email" value={filters.adminEmail} onChange={(e) => setFilters({ ...filters, adminEmail: e.target.value })} />

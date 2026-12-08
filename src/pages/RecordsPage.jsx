@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { Eye, Trash2 } from "lucide-react"
+import { Eye, RefreshCw, Trash2 } from "lucide-react"
 import adminApi from "../api/adminApi"
 import StepUpModal from "../components/StepUpModal"
 
@@ -29,7 +29,7 @@ export default function RecordsPage() {
   const [bulkOp, setBulkOp] = useState("delete")
   const [stepUp, setStepUp] = useState({ open: false, action: "", target: null, summary: "", mode: "" })
 
-  const load = useCallback(async (cursor = null, append = false) => {
+  const load = useCallback(async (cursor = null, append = false, forceRefresh = false) => {
     setLoading(true)
     setError("")
     try {
@@ -37,6 +37,7 @@ export default function RecordsPage() {
       if (q.trim()) params.q = q.trim()
       if (status) params.status = status
       if (cursor) params.cursor = cursor
+      if (forceRefresh) params.refresh = "true"
       const res = await adminApi.get(`/${type}`, { params })
       const d = res.data?.data || {}
       setItems((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []))
@@ -54,6 +55,12 @@ export default function RecordsPage() {
     setStatus("")
     load(null, false)
   }, [type]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const onRefresh = () => load(null, false, true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
+  }, [load])
 
   const openImpactDelete = async (record) => {
     setError("")
@@ -114,31 +121,36 @@ export default function RecordsPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, textTransform: "capitalize" }}>{type}</h1>
-        {selectedIds.length > 0 && (
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="eh-badge eh-badge-orange">{selectedIds.length} selected</span>
-            <select className="eh-select" style={{ width: 130 }} value={bulkOp} onChange={(e) => setBulkOp(e.target.value)}>
-              <option value="delete">Bulk Delete</option>
-              {type === "users" && <option value="suspend">Bulk Suspend</option>}
-              {type === "users" && <option value="unsuspend">Bulk Unsuspend</option>}
-            </select>
-            <button
-              type="button"
-              className="eh-btn eh-btn-danger eh-btn-sm"
-              onClick={() =>
-                setStepUp({
-                  open: true,
-                  action: `bulk.${type}.${bulkOp}`,
-                  target: { type: `bulk:${type}`, operation: bulkOp, ids: selectedIds },
-                  summary: `Bulk ${bulkOp} on ${selectedIds.length} ${type}`,
-                  mode: "bulk"
-                })
-              }
-            >
-              Run Bulk
-            </button>
-          </div>
-        )}
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {selectedIds.length > 0 && (
+            <>
+              <span className="eh-badge eh-badge-orange">{selectedIds.length} selected</span>
+              <select className="eh-select" style={{ width: 130 }} value={bulkOp} onChange={(e) => setBulkOp(e.target.value)}>
+                <option value="delete">Bulk Delete</option>
+                {type === "users" && <option value="suspend">Bulk Suspend</option>}
+                {type === "users" && <option value="unsuspend">Bulk Unsuspend</option>}
+              </select>
+              <button
+                type="button"
+                className="eh-btn eh-btn-danger eh-btn-sm"
+                onClick={() =>
+                  setStepUp({
+                    open: true,
+                    action: `bulk.${type}.${bulkOp}`,
+                    target: { type: `bulk:${type}`, operation: bulkOp, ids: selectedIds },
+                    summary: `Bulk ${bulkOp} on ${selectedIds.length} ${type}`,
+                    mode: "bulk"
+                  })
+                }
+              >
+                Run Bulk
+              </button>
+            </>
+          )}
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(null, false, true)} disabled={loading}>
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
       </div>
 
       {error && <div className="eh-alert eh-alert-danger">{error}</div>}

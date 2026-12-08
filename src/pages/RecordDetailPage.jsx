@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
+import { RefreshCw } from "lucide-react"
 import adminApi from "../api/adminApi"
 import StepUpModal from "../components/StepUpModal"
 
@@ -14,11 +15,13 @@ export default function RecordDetailPage() {
   const [statusReason, setStatusReason] = useState("")
   const [stepUp, setStepUp] = useState({ open: false, action: "", target: null, summary: "", payload: null })
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
     setError("")
     try {
-      const res = await adminApi.get(`/${type}/${id}`)
+      const res = await adminApi.get(`/${type}/${id}`, {
+        params: forceRefresh ? { refresh: "true" } : {}
+      })
       const d = res.data?.data || null
       setData(d)
       if (d?.record) {
@@ -38,6 +41,12 @@ export default function RecordDetailPage() {
 
   useEffect(() => {
     load()
+  }, [load])
+
+  useEffect(() => {
+    const onRefresh = () => load(true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
   }, [load])
 
   const submitPatch = async (stepUpToken = null) => {
@@ -108,7 +117,12 @@ export default function RecordDetailPage() {
             {type} · {rec._id} {rec.isDeleted && "· [SOFT DELETED]"}
           </div>
         </div>
-        <Link to={`/admin/manage/${type}`} className="eh-btn eh-btn-secondary eh-btn-sm">← Back to {type}</Link>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)} disabled={loading}>
+            <RefreshCw size={14} /> Refresh
+          </button>
+          <Link to={`/admin/manage/${type}`} className="eh-btn eh-btn-secondary eh-btn-sm">← Back to {type}</Link>
+        </div>
       </div>
 
       {error && <div className="eh-alert eh-alert-danger">{error}</div>}

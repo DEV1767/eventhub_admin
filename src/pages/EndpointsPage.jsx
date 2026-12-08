@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react"
+import React, { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { RefreshCw } from "lucide-react"
 import adminApi from "../api/adminApi"
 
 export default function EndpointsPage() {
@@ -10,24 +11,30 @@ export default function EndpointsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
-  useEffect(() => {
-    let active = true
+  const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
-    adminApi
-      .get("/endpoints", { params: { range, sort } })
-      .then((res) => {
-        if (active) setData(res.data?.data || null)
+    setError("")
+    try {
+      const res = await adminApi.get("/endpoints", {
+        params: { range, sort, ...(forceRefresh ? { refresh: "true" } : {}) }
       })
-      .catch((err) => {
-        if (active) setError(err?.response?.data?.message || "Failed to load endpoints")
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
+      setData(res.data?.data || null)
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to load endpoints")
+    } finally {
+      setLoading(false)
     }
   }, [range, sort])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  useEffect(() => {
+    const onRefresh = () => load(true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
+  }, [load])
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -54,6 +61,9 @@ export default function EndpointsPage() {
             <option value="p95">Sort: p95 Latency</option>
             <option value="lastSeen">Sort: Last Seen</option>
           </select>
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)} disabled={loading}>
+            <RefreshCw size={14} /> Refresh
+          </button>
         </div>
       </div>
 

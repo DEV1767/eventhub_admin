@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { CheckCircle2, RotateCcw } from "lucide-react"
+import { CheckCircle2, RefreshCw, RotateCcw } from "lucide-react"
 import adminApi from "../api/adminApi"
 
 const CATEGORIES = ["", "Validation", "Auth", "RateLimit", "Payment", "Database", "Upload", "AI", "Queue", "Other"]
@@ -14,12 +14,17 @@ export default function ErrorsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
     setError("")
     try {
       const res = await adminApi.get("/error-groups", {
-        params: { range, ...(category ? { category } : {}), ...(resolved !== "all" ? { resolved } : {}) }
+        params: {
+          range,
+          ...(category ? { category } : {}),
+          ...(resolved !== "all" ? { resolved } : {}),
+          ...(forceRefresh ? { refresh: "true" } : {})
+        }
       })
       setGroups(res.data?.data?.groups || [])
       setDataAsOf(res.data?.data?.dataAsOf || "")
@@ -32,6 +37,12 @@ export default function ErrorsPage() {
 
   useEffect(() => {
     load()
+  }, [load])
+
+  useEffect(() => {
+    const onRefresh = () => load(true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
   }, [load])
 
   const handleToggleResolve = async (g) => {
@@ -69,6 +80,9 @@ export default function ErrorsPage() {
             <option value="true">Resolved</option>
             <option value="all">All</option>
           </select>
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)} disabled={loading}>
+            <RefreshCw size={14} /> Refresh
+          </button>
         </div>
       </div>
 

@@ -12,10 +12,12 @@ export default function OverviewPage() {
   const [error, setError] = useState("")
   const [paused, setPaused] = useState(false)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     setError("")
     try {
-      const res = await adminApi.get("/overview", { params: { range } })
+      const res = await adminApi.get("/overview", {
+        params: { range, ...(forceRefresh ? { refresh: "true" } : {}) }
+      })
       setData(res.data?.data || null)
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load overview metrics")
@@ -27,6 +29,12 @@ export default function OverviewPage() {
   useEffect(() => {
     setLoading(true)
     load()
+  }, [load])
+
+  useEffect(() => {
+    const onRefresh = () => load(true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
   }, [load])
 
   useEffect(() => {
@@ -76,7 +84,7 @@ export default function OverviewPage() {
             {paused ? "Resume 30s" : "Pause"}
           </button>
 
-          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={load}>
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)}>
             <RefreshCw size={14} /> Refresh
           </button>
         </div>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react"
-import { RotateCcw, Skull } from "lucide-react"
+import { RefreshCw, RotateCcw, Skull } from "lucide-react"
 import adminApi from "../api/adminApi"
 import StepUpModal from "../components/StepUpModal"
 
@@ -16,12 +16,17 @@ export default function TrashPage() {
   const [purgeReason, setPurgeReason] = useState("")
   const [stepUp, setStepUp] = useState({ open: false, action: "", target: null, summary: "" })
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
     setError("")
     try {
       const res = await adminApi.get(`/${type}`, {
-        params: { includeDeleted: "true", onlyDeleted: "true", limit: 50 }
+        params: {
+          includeDeleted: "true",
+          onlyDeleted: "true",
+          limit: 50,
+          ...(forceRefresh ? { refresh: "true" } : {})
+        }
       })
       setItems(res.data?.data?.items || [])
     } catch (err) {
@@ -33,6 +38,12 @@ export default function TrashPage() {
 
   useEffect(() => {
     load()
+  }, [load])
+
+  useEffect(() => {
+    const onRefresh = () => load(true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
   }, [load])
 
   const handleRestore = async (id) => {
@@ -68,7 +79,12 @@ export default function TrashPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Trash (Soft-Deleted Records)</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Trash (Soft-Deleted Records)</h1>
+        <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)} disabled={loading}>
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {TABS.map((t) => (

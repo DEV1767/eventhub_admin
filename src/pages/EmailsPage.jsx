@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react"
-import { Send } from "lucide-react"
+import { RefreshCw, Send } from "lucide-react"
 import adminApi from "../api/adminApi"
 
 export default function EmailsPage() {
@@ -9,11 +9,13 @@ export default function EmailsPage() {
   const [msg, setMsg] = useState("")
   const [err, setErr] = useState("")
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
     setErr("")
     try {
-      const res = await adminApi.get("/emails", { params: { range: "24h", ...(status ? { status } : {}) } })
+      const res = await adminApi.get("/emails", {
+        params: { range: "24h", ...(status ? { status } : {}), ...(forceRefresh ? { refresh: "true" } : {}) }
+      })
       setData(res.data?.data || null)
     } catch (e) {
       setErr(e?.response?.data?.message || "Failed to load emails")
@@ -24,6 +26,12 @@ export default function EmailsPage() {
 
   useEffect(() => {
     load()
+  }, [load])
+
+  useEffect(() => {
+    const onRefresh = () => load(true)
+    window.addEventListener("admin:refresh", onRefresh)
+    return () => window.removeEventListener("admin:refresh", onRefresh)
   }, [load])
 
   const handleResend = async (id) => {
@@ -42,13 +50,18 @@ export default function EmailsPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Email Telemetry &amp; Resend</h1>
-        <select className="eh-select" style={{ width: 180 }} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All Statuses</option>
-          <option value="sent">Sent</option>
-          <option value="failed">Failed</option>
-          <option value="retried">Retried</option>
-          <option value="queued">Queued</option>
-        </select>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <select className="eh-select" style={{ width: 180 }} value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All Statuses</option>
+            <option value="sent">Sent</option>
+            <option value="failed">Failed</option>
+            <option value="retried">Retried</option>
+            <option value="queued">Queued</option>
+          </select>
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)} disabled={loading}>
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
       </div>
 
       {err && <div className="eh-alert eh-alert-danger">{err}</div>}

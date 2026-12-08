@@ -12,6 +12,7 @@ import {
   Mail,
   Menu,
   Radio,
+  RefreshCw,
   Search,
   Server,
   Shield,
@@ -31,6 +32,19 @@ export default function AdminLayout() {
   const [searchQ, setSearchQ] = useState("")
   const [searchResults, setSearchResults] = useState(null)
   const [searching, setSearching] = useState(false)
+  const [refreshingCache, setRefreshingCache] = useState(false)
+
+  const handleSyncRefresh = async () => {
+    setRefreshingCache(true)
+    try {
+      await adminApi.post("/cache/refresh")
+    } catch {
+      // Even if flush fails, trigger view reload so operator sees latest state/error
+    } finally {
+      window.dispatchEvent(new Event("admin:refresh"))
+      setRefreshingCache(false)
+    }
+  }
 
   const handleTraceSubmit = (e) => {
     e.preventDefault()
@@ -238,18 +252,31 @@ export default function AdminLayout() {
             )}
           </div>
 
-          <form onSubmit={handleTraceSubmit} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <input
-              className="eh-input mono"
-              style={{ width: 230, fontSize: 12 }}
-              placeholder="Trace by requestId..."
-              value={traceId}
-              onChange={(e) => setTraceId(e.target.value)}
-            />
-            <button type="submit" className="eh-btn eh-btn-primary eh-btn-sm">
-              Trace
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="eh-btn eh-btn-secondary eh-btn-sm"
+              onClick={handleSyncRefresh}
+              disabled={refreshingCache}
+              title="Flush Redis log buffer, clear admin cache & reload current view"
+            >
+              <RefreshCw size={14} className={refreshingCache ? "animate-spin" : ""} />
+              {refreshingCache ? "Syncing..." : "Sync & Refresh"}
             </button>
-          </form>
+
+            <form onSubmit={handleTraceSubmit} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input
+                className="eh-input mono"
+                style={{ width: 230, fontSize: 12 }}
+                placeholder="Trace by requestId..."
+                value={traceId}
+                onChange={(e) => setTraceId(e.target.value)}
+              />
+              <button type="submit" className="eh-btn eh-btn-primary eh-btn-sm">
+                Trace
+              </button>
+            </form>
+          </div>
         </header>
 
         <main className="eh-content">
