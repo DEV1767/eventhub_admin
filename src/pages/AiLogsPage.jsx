@@ -56,7 +56,7 @@ export default function AiLogsPage() {
   const today = summary?.today || {}
   const limits = summary?.limits || {}
   const rangeTotals = summary?.rangeTotals || {}
-  const dailyTokenLimit = limits.dailyTokenLimit || 500000
+  const dailyTokenLimit = limits.dailyTokenLimit || 200000
   const dailyCallLimit = limits.dailyCallLimit || 1000
   const usedTokensToday = today.totalTokens || 0
   const tokenPct = dailyTokenLimit > 0 ? Math.min(100, Math.round((usedTokensToday / dailyTokenLimit) * 100)) : 0
