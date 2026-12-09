@@ -2,9 +2,12 @@ import React, { useCallback, useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { ChevronDown, ChevronUp, ExternalLink, Filter, Pin, PinOff, RefreshCw, Trash2 } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 import StepUpModal from "../components/StepUpModal"
 
 export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
+  const { manualMode } = useAdminAuth()
   const [searchParams] = useSearchParams()
   const [filters, setFilters] = useState({
     route: searchParams.get("route") || "",
@@ -15,7 +18,8 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
   })
   const [items, setItems] = useState([])
   const [nextCursor, setNextCursor] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
   const [expandedId, setExpandedId] = useState(null)
@@ -41,6 +45,7 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
       const d = res.data?.data || {}
       setItems((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []))
       setNextCursor(d.nextCursor || null)
+      setHasLoaded(true)
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load logs")
     } finally {
@@ -49,8 +54,10 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
   }, [filters, scope])
 
   useEffect(() => {
-    loadLogs(null, false)
-  }, [loadLogs])
+    if (!manualMode) {
+      loadLogs(null, false)
+    }
+  }, [loadLogs, manualMode])
 
   useEffect(() => {
     const onRefresh = () => loadLogs(null, false, true)
@@ -157,6 +164,8 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
       <div className="eh-card">
         {loading && items.length === 0 ? (
           <div>Loading logs...</div>
+        ) : !hasLoaded && items.length === 0 ? (
+          <ManualModeNotice onFetch={() => loadLogs(null, false)} loading={loading} />
         ) : items.length === 0 ? (
           <div style={{ color: "var(--eh-ink-muted)" }}>No request logs match your filters.</div>
         ) : (

@@ -2,12 +2,15 @@ import React, { useCallback, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { RefreshCw } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 import StepUpModal from "../components/StepUpModal"
 
 export default function RecordDetailPage() {
+  const { manualMode } = useAdminAuth()
   const { type, id } = useParams()
   const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [msg, setMsg] = useState("")
   const [editJson, setEditJson] = useState("")
@@ -40,8 +43,11 @@ export default function RecordDetailPage() {
   }, [type, id])
 
   useEffect(() => {
-    load()
-  }, [load])
+    setData(null)
+    if (!manualMode) {
+      load()
+    }
+  }, [load, manualMode])
 
   useEffect(() => {
     const onRefresh = () => load(true)
@@ -102,7 +108,8 @@ export default function RecordDetailPage() {
   }
 
   if (loading) return <div className="eh-card">Loading record...</div>
-  if (!data?.record) return <div className="eh-alert eh-alert-danger">{error || "Not found"}</div>
+  if (!data?.record && error) return <div className="eh-alert eh-alert-danger">{error}</div>
+  if (!data?.record) return <ManualModeNotice onFetch={() => load(false)} loading={loading} />
 
   const rec = data.record
 

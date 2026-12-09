@@ -14,6 +14,7 @@ import RecordsPage from "./pages/RecordsPage"
 import RecordDetailPage from "./pages/RecordDetailPage"
 import TrashPage from "./pages/TrashPage"
 import LiveOpsPage from "./pages/LiveOpsPage"
+import AiLogsPage from "./pages/AiLogsPage"
 
 function RequireAdminAuth({ children }) {
   const { admin, loading } = useAdminAuth()
@@ -51,6 +52,7 @@ export default function App() {
           <Route path="logs" element={<LogsPage key="app-logs" scope="app" title="Main App Logs" />} />
           <Route path="admin-logs" element={<LogsPage key="admin-logs" scope="admin" title="Admin Request Logs" />} />
           <Route path="emails" element={<EmailsPage />} />
+          <Route path="ai-logs" element={<AiLogsPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="manage/:type" element={<RecordsPage />} />
           <Route path="records/:type/:id" element={<RecordDetailPage />} />

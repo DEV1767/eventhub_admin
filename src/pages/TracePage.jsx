@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { Pin, PinOff, Search, Trash2 } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 
 export default function TracePage() {
+  const { manualMode } = useAdminAuth()
   const { requestId: paramId } = useParams()
+  const location = useLocation()
   const navigate = useNavigate()
   const [queryId, setQueryId] = useState(paramId || "")
   const [data, setData] = useState(null)
@@ -28,13 +32,16 @@ export default function TracePage() {
 
   useEffect(() => {
     setQueryId(paramId || "")
-    if (paramId) fetchTrace(paramId)
-  }, [paramId])
+    setData(null)
+    if (paramId && (!manualMode || location.state?.manualTrigger)) {
+      fetchTrace(paramId)
+    }
+  }, [paramId, manualMode, location.state])
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (queryId.trim()) {
-      navigate(`/admin/trace/${encodeURIComponent(queryId.trim())}`)
+      navigate(`/admin/trace/${encodeURIComponent(queryId.trim())}`, { state: { manualTrigger: true } })
     }
   }
 
@@ -70,6 +77,13 @@ export default function TracePage() {
 
       {error && <div className="eh-alert eh-alert-danger">{error}</div>}
       {loading && <div className="eh-card">Loading trace...</div>}
+      {!loading && !error && !log && paramId && manualMode && (
+        <ManualModeNotice
+          label={`On-Demand Mode — click Load Data to fetch trace ${paramId}.`}
+          onFetch={() => fetchTrace(paramId)}
+          loading={loading}
+        />
+      )}
 
       {log && (
         <>

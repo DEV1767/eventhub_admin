@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { Eye, RefreshCw, Trash2 } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 import StepUpModal from "../components/StepUpModal"
 
 const SINGULAR = {
@@ -12,13 +14,15 @@ const SINGULAR = {
 }
 
 export default function RecordsPage() {
+  const { manualMode } = useAdminAuth()
   const { type = "events" } = useParams()
   const [q, setQ] = useState("")
   const [status, setStatus] = useState("")
   const [items, setItems] = useState([])
   const [nextCursor, setNextCursor] = useState(null)
   const [selectedIds, setSelectedIds] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [msg, setMsg] = useState("")
 
@@ -42,6 +46,7 @@ export default function RecordsPage() {
       const d = res.data?.data || {}
       setItems((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []))
       setNextCursor(d.nextCursor || null)
+      setHasLoaded(true)
       if (!append) setSelectedIds([])
     } catch (err) {
       setError(err?.response?.data?.message || `Failed to load ${type}`)
@@ -53,8 +58,14 @@ export default function RecordsPage() {
   useEffect(() => {
     setQ("")
     setStatus("")
-    load(null, false)
-  }, [type]) // eslint-disable-line react-hooks/exhaustive-deps
+    setItems([])
+    setNextCursor(null)
+    setSelectedIds([])
+    setHasLoaded(false)
+    if (!manualMode) {
+      load(null, false)
+    }
+  }, [type, manualMode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onRefresh = () => load(null, false, true)
@@ -179,6 +190,8 @@ export default function RecordsPage() {
       <div className="eh-card">
         {loading && items.length === 0 ? (
           <div>Loading {type}...</div>
+        ) : !hasLoaded && items.length === 0 ? (
+          <ManualModeNotice onFetch={() => load(null, false)} loading={loading} />
         ) : items.length === 0 ? (
           <div style={{ color: "var(--eh-ink-muted)" }}>No {type} found.</div>
         ) : (

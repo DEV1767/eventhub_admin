@@ -2,16 +2,20 @@ import React, { useCallback, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { CheckCircle2, RefreshCw, RotateCcw } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 
 const CATEGORIES = ["", "Validation", "Auth", "RateLimit", "Payment", "Database", "Upload", "AI", "Queue", "Other"]
 
 export default function ErrorsPage() {
+  const { manualMode } = useAdminAuth()
   const [range, setRange] = useState("24h")
   const [category, setCategory] = useState("")
   const [resolved, setResolved] = useState("false")
   const [groups, setGroups] = useState([])
   const [dataAsOf, setDataAsOf] = useState("")
-  const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
   const load = useCallback(async (forceRefresh = false) => {
@@ -28,6 +32,7 @@ export default function ErrorsPage() {
       })
       setGroups(res.data?.data?.groups || [])
       setDataAsOf(res.data?.data?.dataAsOf || "")
+      setHasLoaded(true)
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load error groups")
     } finally {
@@ -36,8 +41,10 @@ export default function ErrorsPage() {
   }, [range, category, resolved])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (!manualMode) {
+      load()
+    }
+  }, [load, manualMode])
 
   useEffect(() => {
     const onRefresh = () => load(true)
@@ -91,6 +98,8 @@ export default function ErrorsPage() {
       <div className="eh-card">
         {loading ? (
           <div>Loading error groups...</div>
+        ) : !hasLoaded ? (
+          <ManualModeNotice onFetch={() => load(false)} loading={loading} />
         ) : groups.length === 0 ? (
           <div style={{ color: "var(--eh-ink-muted)" }}>No matching error groups found.</div>
         ) : (

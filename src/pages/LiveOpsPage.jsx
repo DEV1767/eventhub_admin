@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { Pause, Play, RefreshCw, ShieldAlert, Zap } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 
 export default function LiveOpsPage() {
+  const { manualMode } = useAdminAuth()
   const [data, setData] = useState(null)
   const [rateLimits, setRateLimits] = useState({})
-  const [loading, setLoading] = useState(true)
-  const [paused, setPaused] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [paused, setPaused] = useState(true)
   const [msg, setMsg] = useState("")
   const [err, setErr] = useState("")
   const [banIp, setBanIp] = useState("")
@@ -14,6 +17,7 @@ export default function LiveOpsPage() {
   const [pausedEventsInput, setPausedEventsInput] = useState("")
 
   const load = useCallback(async (forceRefresh = false) => {
+    setLoading(true)
     setErr("")
     try {
       const [liveRes, rlRes] = await Promise.all([
@@ -34,8 +38,10 @@ export default function LiveOpsPage() {
   }, [])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (!manualMode) {
+      load()
+    }
+  }, [load, manualMode])
 
   useEffect(() => {
     const onRefresh = () => load(true)
@@ -44,12 +50,12 @@ export default function LiveOpsPage() {
   }, [load])
 
   useEffect(() => {
-    if (paused) return
+    if (paused || manualMode) return
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") load()
     }, 15000)
     return () => clearInterval(timer)
-  }, [paused, load])
+  }, [paused, manualMode, load])
 
   const toggleSwitch = async (patch, label) => {
     if (!window.confirm(`Confirm switch update: ${label}?`)) return
@@ -86,9 +92,15 @@ export default function LiveOpsPage() {
           </div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => setPaused((p) => !p)}>
+          <button
+            type="button"
+            className="eh-btn eh-btn-secondary eh-btn-sm"
+            onClick={() => setPaused((p) => !p)}
+            disabled={manualMode}
+            title={manualMode ? "Switch to Auto Load to enable background polling" : "Toggle 15s background polling"}
+          >
             {paused ? <Play size={14} /> : <Pause size={14} />}
-            {paused ? "Resume 15s" : "Pause"}
+            {paused ? "Auto-Poll Off (15s)" : "Pause Poll"}
           </button>
           <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)}>
             <RefreshCw size={14} /> Refresh
@@ -101,6 +113,8 @@ export default function LiveOpsPage() {
 
       {loading && !data ? (
         <div className="eh-card">Loading Live Ops...</div>
+      ) : !data ? (
+        <ManualModeNotice onFetch={() => load(false)} loading={loading} />
       ) : (
         <>
           <div className="eh-grid eh-grid-4">

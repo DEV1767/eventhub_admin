@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 
 export default function AuditPage() {
+  const { manualMode } = useAdminAuth()
   const [filters, setFilters] = useState({ adminEmail: "", action: "", status: "" })
   const [items, setItems] = useState([])
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [expandedId, setExpandedId] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [loading, setLoading] = useState(false)
 
   const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
@@ -22,14 +26,17 @@ export default function AuditPage() {
       const d = res.data?.data || {}
       setItems(d.items || [])
       setTotalPages(d.pagination?.totalPages || 1)
+      setHasLoaded(true)
     } finally {
       setLoading(false)
     }
   }, [page, filters])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (!manualMode) {
+      load()
+    }
+  }, [load, manualMode])
 
   useEffect(() => {
     const onRefresh = () => load(true)
@@ -64,6 +71,8 @@ export default function AuditPage() {
       <div className="eh-card">
         {loading ? (
           <div>Loading audit trail...</div>
+        ) : !hasLoaded ? (
+          <ManualModeNotice onFetch={() => load(false)} loading={loading} />
         ) : items.length === 0 ? (
           <div style={{ color: "var(--eh-ink-muted)" }}>No audit entries found.</div>
         ) : (

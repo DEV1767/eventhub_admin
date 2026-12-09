@@ -2,13 +2,17 @@ import React, { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { RefreshCw } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 
 export default function EndpointsPage() {
+  const { manualMode } = useAdminAuth()
   const navigate = useNavigate()
   const [range, setRange] = useState("1h")
   const [sort, setSort] = useState("errorRate")
   const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
   const load = useCallback(async (forceRefresh = false) => {
@@ -19,6 +23,7 @@ export default function EndpointsPage() {
         params: { range, sort, ...(forceRefresh ? { refresh: "true" } : {}) }
       })
       setData(res.data?.data || null)
+      setHasLoaded(true)
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load endpoints")
     } finally {
@@ -27,8 +32,10 @@ export default function EndpointsPage() {
   }, [range, sort])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (!manualMode) {
+      load()
+    }
+  }, [load, manualMode])
 
   useEffect(() => {
     const onRefresh = () => load(true)
@@ -72,6 +79,8 @@ export default function EndpointsPage() {
       <div className="eh-card">
         {loading ? (
           <div>Loading endpoints...</div>
+        ) : !hasLoaded ? (
+          <ManualModeNotice onFetch={() => load(false)} loading={loading} />
         ) : !(data?.endpoints || []).length ? (
           <div style={{ color: "var(--eh-ink-muted)" }}>No endpoint traffic recorded in this range.</div>
         ) : (

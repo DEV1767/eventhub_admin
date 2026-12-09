@@ -4,9 +4,11 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  Bot,
   Calendar,
   CreditCard,
   FileText,
+  Hand,
   History,
   LogOut,
   Mail,
@@ -19,13 +21,14 @@ import {
   Trash2,
   UserCheck,
   Users,
-  X
+  X,
+  Zap
 } from "lucide-react"
 import { useAdminAuth } from "../context/AdminAuthContext"
 import adminApi from "../api/adminApi"
 
 export default function AdminLayout() {
-  const { admin, logout } = useAdminAuth()
+  const { admin, logout, manualMode, toggleManualMode } = useAdminAuth()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [traceId, setTraceId] = useState("")
@@ -50,7 +53,7 @@ export default function AdminLayout() {
     e.preventDefault()
     const clean = traceId.trim()
     if (!clean) return
-    navigate(`/admin/trace/${encodeURIComponent(clean)}`)
+    navigate(`/admin/trace/${encodeURIComponent(clean)}`, { state: { manualTrigger: true } })
     setTraceId("")
   }
 
@@ -127,6 +130,9 @@ export default function AdminLayout() {
           </NavLink>
           <NavLink to="/admin/emails" className={navLinkClass}>
             <Mail size={17} /> Emails
+          </NavLink>
+          <NavLink to="/admin/ai-logs" className={navLinkClass}>
+            <Bot size={17} /> AI &amp; RAG Queries
           </NavLink>
           <NavLink to="/admin/audit" className={navLinkClass}>
             <History size={17} /> Audit Trail
@@ -253,6 +259,20 @@ export default function AdminLayout() {
           </div>
 
           <div className="eh-topbar-actions">
+            <button
+              type="button"
+              className={`eh-btn eh-btn-sm ${manualMode ? "eh-btn-primary" : "eh-btn-secondary"}`}
+              onClick={toggleManualMode}
+              title={
+                manualMode
+                  ? "On-Demand Mode ON: pages only request backend when you click Load/Refresh"
+                  : "Auto Load ON: pages fetch automatically when opened"
+              }
+            >
+              {manualMode ? <Hand size={14} /> : <Zap size={14} />}
+              {manualMode ? "Manual Mode" : "Auto Load"}
+            </button>
+
             <button
               type="button"
               className="eh-btn eh-btn-secondary eh-btn-sm"

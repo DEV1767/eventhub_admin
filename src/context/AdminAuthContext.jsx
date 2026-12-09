@@ -7,6 +7,36 @@ export function AdminAuthProvider({ children }) {
   const [admin, setAdmin] = useState(null)
   const [loading, setLoading] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const [manualMode, setManualModeState] = useState(() => {
+    try {
+      const saved = localStorage.getItem("eh_admin_manual_mode")
+      return saved === null ? true : saved === "true"
+    } catch {
+      return true
+    }
+  })
+
+  const setManualMode = useCallback((next) => {
+    const val = Boolean(next)
+    setManualModeState(val)
+    try {
+      localStorage.setItem("eh_admin_manual_mode", String(val))
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
+
+  const toggleManualMode = useCallback(() => {
+    setManualModeState((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem("eh_admin_manual_mode", String(next))
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }, [])
 
   const checkSession = useCallback(async () => {
     setLoading(true)
@@ -57,6 +87,9 @@ export function AdminAuthProvider({ children }) {
         loading,
         sessionExpired,
         setSessionExpired,
+        manualMode,
+        setManualMode,
+        toggleManualMode,
         login,
         logout,
         refreshSession: checkSession

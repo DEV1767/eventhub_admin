@@ -1,18 +1,22 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { Pause, Play, RefreshCw } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 import { SimpleBarChart, TrafficSeriesChart } from "../components/Charts"
 
 const RANGES = ["15m", "1h", "6h", "24h", "3d"]
 
 export default function OverviewPage() {
+  const { manualMode } = useAdminAuth()
   const [range, setRange] = useState("1h")
   const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
-  const [paused, setPaused] = useState(false)
+  const [paused, setPaused] = useState(true)
 
   const load = useCallback(async (forceRefresh = false) => {
+    setLoading(true)
     setError("")
     try {
       const res = await adminApi.get("/overview", {
@@ -27,9 +31,10 @@ export default function OverviewPage() {
   }, [range])
 
   useEffect(() => {
-    setLoading(true)
-    load()
-  }, [load])
+    if (!manualMode) {
+      load()
+    }
+  }, [load, manualMode])
 
   useEffect(() => {
     const onRefresh = () => load(true)
@@ -38,12 +43,12 @@ export default function OverviewPage() {
   }, [load])
 
   useEffect(() => {
-    if (paused) return
+    if (paused || manualMode) return
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") load()
     }, 30000)
     return () => clearInterval(timer)
-  }, [paused, load])
+  }, [paused, manualMode, load])
 
   const emailPct =
     data?.emails?.dailyLimit > 0
@@ -79,9 +84,15 @@ export default function OverviewPage() {
             ))}
           </div>
 
-          <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => setPaused((p) => !p)}>
+          <button
+            type="button"
+            className="eh-btn eh-btn-secondary eh-btn-sm"
+            onClick={() => setPaused((p) => !p)}
+            disabled={manualMode}
+            title={manualMode ? "Switch to Auto Load to enable background polling" : "Toggle 30s background polling"}
+          >
             {paused ? <Play size={14} /> : <Pause size={14} />}
-            {paused ? "Resume 30s" : "Pause"}
+            {paused ? "Auto-Poll Off (30s)" : "Pause Poll"}
           </button>
 
           <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)}>
@@ -99,6 +110,8 @@ export default function OverviewPage() {
 
       {loading && !data ? (
         <div className="eh-card">Loading overview metrics...</div>
+      ) : !data ? (
+        <ManualModeNotice onFetch={() => load(false)} loading={loading} />
       ) : (
         <>
           <div className="eh-grid eh-grid-4">

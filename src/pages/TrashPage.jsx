@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { RefreshCw, RotateCcw, Skull } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 import StepUpModal from "../components/StepUpModal"
 
 const TABS = ["events", "users", "registrations", "expenses"]
 const SINGULAR = { events: "event", users: "user", registrations: "registration", expenses: "expense" }
 
 export default function TrashPage() {
+  const { manualMode } = useAdminAuth()
   const [type, setType] = useState("events")
   const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [msg, setMsg] = useState("")
   const [purgeTarget, setPurgeTarget] = useState(null)
@@ -29,6 +33,7 @@ export default function TrashPage() {
         }
       })
       setItems(res.data?.data?.items || [])
+      setHasLoaded(true)
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load trash")
     } finally {
@@ -37,8 +42,12 @@ export default function TrashPage() {
   }, [type])
 
   useEffect(() => {
-    load()
-  }, [load])
+    setItems([])
+    setHasLoaded(false)
+    if (!manualMode) {
+      load()
+    }
+  }, [load, manualMode])
 
   useEffect(() => {
     const onRefresh = () => load(true)
@@ -106,6 +115,8 @@ export default function TrashPage() {
       <div className="eh-card">
         {loading ? (
           <div>Loading deleted {type}...</div>
+        ) : !hasLoaded ? (
+          <ManualModeNotice onFetch={() => load(false)} loading={loading} />
         ) : items.length === 0 ? (
           <div style={{ color: "var(--eh-ink-muted)" }}>Trash is empty for {type}.</div>
         ) : (

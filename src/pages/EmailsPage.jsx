@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { RefreshCw, Send } from "lucide-react"
 import adminApi from "../api/adminApi"
+import { useAdminAuth } from "../context/AdminAuthContext"
+import ManualModeNotice from "../components/ManualModeNotice"
 
 export default function EmailsPage() {
+  const { manualMode } = useAdminAuth()
   const [status, setStatus] = useState("")
   const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState("")
   const [err, setErr] = useState("")
 
@@ -17,6 +21,7 @@ export default function EmailsPage() {
         params: { range: "24h", ...(status ? { status } : {}), ...(forceRefresh ? { refresh: "true" } : {}) }
       })
       setData(res.data?.data || null)
+      setHasLoaded(true)
     } catch (e) {
       setErr(e?.response?.data?.message || "Failed to load emails")
     } finally {
@@ -25,8 +30,10 @@ export default function EmailsPage() {
   }, [status])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (!manualMode) {
+      load()
+    }
+  }, [load, manualMode])
 
   useEffect(() => {
     const onRefresh = () => load(true)
@@ -90,6 +97,8 @@ export default function EmailsPage() {
       <div className="eh-card">
         {loading ? (
           <div>Loading email logs...</div>
+        ) : !hasLoaded ? (
+          <ManualModeNotice onFetch={() => load(false)} loading={loading} />
         ) : !(data?.items || []).length ? (
           <div style={{ color: "var(--eh-ink-muted)" }}>No email events recorded.</div>
         ) : (
