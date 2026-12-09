@@ -162,6 +162,35 @@ export default function LiveOpsPage() {
                   </div>
                 ))}
 
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 12px", background: "var(--eh-bg-subtle)", borderRadius: 10 }}>
+                  <div>
+                    <strong>HTTP Logging Mode</strong>
+                    <div style={{ fontSize: 11.5, color: "var(--eh-ink-muted)" }}>
+                      {switches.loggingMode === "full"
+                        ? switches.loggingUntil
+                          ? `Full logging until ${new Date(switches.loggingUntil).toLocaleTimeString()}`
+                          : "Full logging (all requests)"
+                        : "Silent (4xx/5xx errors only, 200 skipped)"}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      className={`eh-btn eh-btn-sm ${switches.loggingMode === "full" ? "eh-btn-primary" : "eh-btn-secondary"}`}
+                      onClick={() =>
+                        toggleSwitch(
+                          switches.loggingMode === "full"
+                            ? { loggingMode: "errors_only", loggingDurationMinutes: 0 }
+                            : { loggingMode: "full", loggingDurationMinutes: 60 },
+                          switches.loggingMode === "full" ? "Logging -> Silent (Errors Only)" : "Logging -> Full (1h)"
+                        )
+                      }
+                    >
+                      {switches.loggingMode === "full" ? "Full (1h/On)" : "Silent (Errors)"}
+                    </button>
+                  </div>
+                </div>
+
                 <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
                   <input
                     className="eh-input mono"

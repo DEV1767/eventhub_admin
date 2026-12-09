@@ -24,11 +24,19 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
   const [message, setMessage] = useState("")
   const [expandedId, setExpandedId] = useState(null)
 
-  // Delete-by-filter / Clear-all modal state
+  // Delete-by-filter / Clear-all / Purge-DB modal state
+  const [loggingStatus, setLoggingStatus] = useState(null)
+  const [loggingBusy, setLoggingBusy] = useState(false)
+  const [durationMins, setDurationMins] = useState("60")
   const [dryRunInfo, setDryRunInfo] = useState(null)
   const [clearModalOpen, setClearModalOpen] = useState(false)
   const [clearTyped, setClearTyped] = useState("")
   const [includePinned, setIncludePinned] = useState(false)
+  const [purgeModalOpen, setPurgeModalOpen] = useState(false)
+  const [purgeTyped, setPurgeTyped] = useState("")
+  const [purgeIncludePinned, setPurgeIncludePinned] = useState(false)
+  const [purgeClearMetrics, setPurgeClearMetrics] = useState(true)
+  const [purgeBusy, setPurgeBusy] = useState(false)
   const [stepUpState, setStepUpState] = useState({ open: false, action: "", target: null, summary: "", mode: "" })
 
   const loadLogs = useCallback(async (cursor = null, append = false, forceRefresh = false) => {
@@ -45,6 +53,7 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
       const d = res.data?.data || {}
       setItems((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []))
       setNextCursor(d.nextCursor || null)
+      if (d.loggingStatus) setLoggingStatus(d.loggingStatus)
       setHasLoaded(true)
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load logs")
@@ -117,6 +126,56 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
     }
   }
 
+  const handleToggleLoggingMode = async (nextMode) => {
+    setLoggingBusy(true)
+    setError("")
+    setMessage("")
+    try {
+      const mins = nextMode === "full" ? Number(durationMins || 0) : 0
+      const res = await adminApi.post("/ops/switches", {
+        loggingMode: nextMode,
+        loggingDurationMinutes: mins > 0 ? mins : 0,
+        reason: `Admin Logs toggle -> ${nextMode}`
+      })
+      const sw = res.data?.data?.switches || {}
+      setLoggingStatus({ mode: sw.loggingMode || nextMode, loggingUntil: sw.loggingUntil || null })
+      setMessage(
+        nextMode === "full"
+          ? `Full logging started${mins > 0 ? ` for ${mins} minutes` : " (manual until stopped)"}.`
+          : "Switched to Silent mode: 2xx/3xx requests ignored; only 4xx/5xx errors will log."
+      )
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to update logging mode")
+    } finally {
+      setLoggingBusy(false)
+    }
+  }
+
+  const handlePurgeDatabaseLogs = async () => {
+    setPurgeBusy(true)
+    setError("")
+    setMessage("")
+    try {
+      const res = await adminApi.post("/logs/purge-db", {
+        confirm: purgeTyped.trim(),
+        includePinned: purgeIncludePinned,
+        clearMetricsAndGroups: purgeClearMetrics,
+        reason: "Purged request logs from database via Admin Logs page"
+      })
+      const d = res.data?.data || {}
+      setPurgeModalOpen(false)
+      setPurgeTyped("")
+      setMessage(
+        `Deleted ${d.deletedRequestLogs || 0} request logs, ${d.deletedErrorGroups || 0} error groups, ${d.deletedMetrics || 0} metric rows, and cleared ${d.clearedRedisBuffer || 0} buffered Redis logs.`
+      )
+      loadLogs(null, false, true)
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to delete logs from database")
+    } finally {
+      setPurgeBusy(false)
+    }
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
@@ -128,18 +187,80 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
               : "Main application traffic only (admin portal requests excluded)."}
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => loadLogs(null, false, true)} disabled={loading}>
             <RefreshCw size={14} /> Refresh
           </button>
           <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={startDryRunDelete}>
             <Trash2 size={14} /> Delete Filtered
           </button>
-          <button type="button" className="eh-btn eh-btn-danger eh-btn-sm" onClick={() => setClearModalOpen(true)}>
-            Clear All Logs
+          <button type="button" className="eh-btn eh-btn-danger eh-btn-sm" onClick={() => setPurgeModalOpen(true)}>
+            <Trash2 size={14} /> Delete Logs from DB
           </button>
         </div>
       </div>
+
+      {scope !== "admin" && (
+        <div
+          className="eh-card"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 10,
+            padding: "10px 14px"
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span className={`eh-badge ${loggingStatus?.mode === "full" ? "eh-badge-success" : "eh-badge-warn"}`}>
+              {loggingStatus?.mode === "full" ? "Full Logging Active" : "Silent Mode · Errors Only"}
+            </span>
+            <span style={{ fontSize: 12.5, color: "var(--eh-ink-muted)" }}>
+              {loggingStatus?.mode === "full"
+                ? loggingStatus.loggingUntil
+                  ? `Capturing all requests until ${new Date(loggingStatus.loggingUntil).toLocaleTimeString()}`
+                  : "Capturing all 2xx/3xx/4xx/5xx requests until stopped."
+                : "200/success HTTP requests are ignored (zero Redis & DB log writes). All 4xx/5xx errors, emails, AI & RAG still log."}
+            </span>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            {loggingStatus?.mode !== "full" ? (
+              <>
+                <select
+                  className="eh-select"
+                  style={{ width: 120 }}
+                  value={durationMins}
+                  onChange={(e) => setDurationMins(e.target.value)}
+                >
+                  <option value="30">For 30 min</option>
+                  <option value="60">For 1 hour</option>
+                  <option value="240">For 4 hours</option>
+                  <option value="0">Until stopped</option>
+                </select>
+                <button
+                  type="button"
+                  className="eh-btn eh-btn-primary eh-btn-sm"
+                  onClick={() => handleToggleLoggingMode("full")}
+                  disabled={loggingBusy}
+                >
+                  Start Full Logging
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="eh-btn eh-btn-secondary eh-btn-sm"
+                onClick={() => handleToggleLoggingMode("errors_only")}
+                disabled={loggingBusy}
+              >
+                Stop to Silent Mode
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {error && <div className="eh-alert eh-alert-danger">{error}</div>}
       {message && <div className="eh-alert eh-alert-success">{message}</div>}
@@ -383,6 +504,69 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
                   }
                 >
                   Proceed with OTP
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Logs from DB Modal */}
+      {purgeModalOpen && (
+        <div className="eh-modal-backdrop">
+          <div className="eh-modal">
+            <div className="eh-modal-head">
+              <strong>Delete Logs from Database</strong>
+            </div>
+            <div className="eh-modal-body">
+              <div className="eh-alert eh-alert-danger">
+                Deletes HTTP request logs from MongoDB &amp; clears Redis log buffer. Email logs, AI/RAG logs, and Admin audit trail are preserved.
+              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={purgeClearMetrics}
+                  onChange={(e) => setPurgeClearMetrics(e.target.checked)}
+                />
+                Also clear Error Groups &amp; 1-min Traffic Metrics
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={purgeIncludePinned}
+                  onChange={(e) => setPurgeIncludePinned(e.target.checked)}
+                />
+                Also delete pinned logs
+              </label>
+              <div>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                  Type <code>DELETE LOGS</code> to confirm
+                </label>
+                <input
+                  className="eh-input"
+                  placeholder="DELETE LOGS"
+                  value={purgeTyped}
+                  onChange={(e) => setPurgeTyped(e.target.value)}
+                />
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <button
+                  type="button"
+                  className="eh-btn eh-btn-secondary"
+                  onClick={() => {
+                    setPurgeModalOpen(false)
+                    setPurgeTyped("")
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="eh-btn eh-btn-danger"
+                  disabled={purgeBusy || purgeTyped.trim() !== "DELETE LOGS"}
+                  onClick={handlePurgeDatabaseLogs}
+                >
+                  {purgeBusy ? "Deleting..." : "Delete Logs Now"}
                 </button>
               </div>
             </div>

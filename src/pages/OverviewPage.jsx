@@ -14,6 +14,23 @@ export default function OverviewPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [paused, setPaused] = useState(true)
+  const [loggingBusy, setLoggingBusy] = useState(false)
+
+  const toggleLogging = async (nextMode) => {
+    setLoggingBusy(true)
+    try {
+      await adminApi.post("/ops/switches", {
+        loggingMode: nextMode,
+        loggingDurationMinutes: nextMode === "full" ? 60 : 0,
+        reason: `Overview toggle -> ${nextMode}`
+      })
+      load(true)
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to update logging mode")
+    } finally {
+      setLoggingBusy(false)
+    }
+  }
 
   const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
@@ -102,6 +119,31 @@ export default function OverviewPage() {
       </div>
 
       {error && <div className="eh-alert eh-alert-danger">{error}</div>}
+      {data?.loggingStatus && (
+        <div
+          className="eh-card"
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, padding: "10px 14px" }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span className={`eh-badge ${data.loggingStatus.mode === "full" ? "eh-badge-success" : "eh-badge-warn"}`}>
+              {data.loggingStatus.mode === "full" ? "Full Logging Active" : "Silent Mode · Errors Only"}
+            </span>
+            <span style={{ fontSize: 12.5, color: "var(--eh-ink-muted)" }}>
+              {data.loggingStatus.mode === "full"
+                ? "All traffic is being recorded."
+                : "2xx requests skipped to save latency & DB writes. 4xx/5xx errors, emails, tokens, RAG & agent are still recorded."}
+            </span>
+          </div>
+          <button
+            type="button"
+            className={`eh-btn eh-btn-sm ${data.loggingStatus.mode === "full" ? "eh-btn-secondary" : "eh-btn-primary"}`}
+            disabled={loggingBusy}
+            onClick={() => toggleLogging(data.loggingStatus.mode === "full" ? "errors_only" : "full")}
+          >
+            {data.loggingStatus.mode === "full" ? "Switch to Silent (Errors Only)" : "Start Full Logging (1h)"}
+          </button>
+        </div>
+      )}
       {data?.bufferHealth?.sheddingActive && (
         <div className="eh-alert eh-alert-warn">
           Redis log buffer exceeded LOG_BUFFER_MAX; load shedding is active (errors kept, success logs dropped).

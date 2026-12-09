@@ -18,6 +18,26 @@ export default function AiLogsPage() {
   const [hasLoaded, setHasLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [ragTest, setRagTest] = useState(null)
+  const [testingRag, setTestingRag] = useState(false)
+  const [testQuery, setTestQuery] = useState("What is the schedule and registration fee?")
+
+  const runRagDiagnostic = async (runSampleQuery = true) => {
+    setTestingRag(true)
+    setError("")
+    try {
+      const res = await adminApi.post("/ai-logs/test-rag", {
+        runSampleQuery,
+        query: testQuery.trim() || "What is the schedule and registration fee?"
+      })
+      setRagTest(res.data?.data || null)
+      load(null, false, false)
+    } catch (err) {
+      setError(err?.response?.data?.message || "RAG health check failed")
+    } finally {
+      setTestingRag(false)
+    }
+  }
 
   const load = useCallback(async (cursor = null, append = false, forceRefresh = false) => {
     setLoading(true)
@@ -86,6 +106,14 @@ export default function AiLogsPage() {
           </select>
           <button
             type="button"
+            className="eh-btn eh-btn-secondary eh-btn-sm"
+            onClick={() => runRagDiagnostic(true)}
+            disabled={testingRag}
+          >
+            <Sparkles size={14} /> {testingRag ? "Checking RAG..." : "Check RAG Working"}
+          </button>
+          <button
+            type="button"
             className="eh-btn eh-btn-primary eh-btn-sm"
             onClick={() => load(null, false, true)}
             disabled={loading}
@@ -94,6 +122,64 @@ export default function AiLogsPage() {
           </button>
         </div>
       </div>
+
+      {ragTest && (
+        <div className="eh-card" style={{ display: "grid", gap: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <strong>RAG Engine &amp; Redis Cache Diagnostic</strong>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <span className={`eh-badge ${ragTest.health?.redisConnected ? "eh-badge-success" : "eh-badge-danger"}`}>
+                Redis Cache: {ragTest.health?.redisConnected ? `${ragTest.health.cachedAnswerCount} cached` : "Offline"}
+              </span>
+              <span className={`eh-badge ${ragTest.health?.qdrantOk ? "eh-badge-success" : "eh-badge-warn"}`}>
+                Qdrant: {ragTest.health?.qdrantOk ? `${ragTest.health.qdrantPoints} pts` : "Unavailable"}
+              </span>
+              <span className={`eh-badge ${ragTest.health?.groqConfigured ? "eh-badge-success" : "eh-badge-danger"}`}>
+                Groq: {ragTest.health?.groqConfigured ? ragTest.health.primaryModel : "Missing Key"}
+              </span>
+              {ragTest.health?.pythonAiConfigured && (
+                <span className={`eh-badge ${ragTest.health?.pythonAiOk ? "eh-badge-success" : "eh-badge-warn"}`}>
+                  Python AI: {ragTest.health.pythonAiOk ? "Online" : "Offline (Node Fallback)"}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <input
+              className="eh-input"
+              style={{ flex: 1, minWidth: 220 }}
+              value={testQuery}
+              onChange={(e) => setTestQuery(e.target.value)}
+              placeholder="Test RAG query..."
+            />
+            <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => runRagDiagnostic(true)} disabled={testingRag}>
+              Run Test Query
+            </button>
+            <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => setRagTest(null)}>
+              Close
+            </button>
+          </div>
+
+          {ragTest.sample && (
+            <div style={{ background: "var(--eh-bg-subtle)", borderRadius: 10, padding: 10, fontSize: 12.5 }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+                <strong>Event:</strong> {ragTest.sample.eventTitle}
+                <span className={`eh-badge ${ragTest.sample.cached ? "eh-badge-success" : "eh-badge-orange"}`}>
+                  {ragTest.sample.cached ? "CACHE HIT (0 tokens)" : `LLM (${ragTest.sample.model || "groq"})`}
+                </span>
+                <span className="eh-badge eh-badge-muted">{ragTest.sample.latencyMs} ms</span>
+                <span className="eh-badge eh-badge-muted">{ragTest.sample.totalTokens} tokens</span>
+              </div>
+              {ragTest.sample.error ? (
+                <div className="eh-alert eh-alert-danger">{ragTest.sample.error}</div>
+              ) : (
+                <div style={{ whiteSpace: "pre-wrap" }}>{ragTest.sample.answer || "—"}</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {error && <div className="eh-alert eh-alert-danger">{error}</div>}
 
@@ -127,7 +213,7 @@ export default function AiLogsPage() {
                 {rangeTotals.ragQueries || 0} <span style={{ fontSize: 15, color: "var(--eh-ink-muted)" }}>/</span> {rangeTotals.agentQueries || 0}
               </div>
               <div className="eh-kpi-sub">
-                Fallbacks: {rangeTotals.fallbackQueries || 0} · Blocked: {rangeTotals.blockedQueries || 0}
+                Cache hits: {rangeTotals.cacheHits || 0} · Small-talk (0 tok): {rangeTotals.smallTalkHits || 0} · Fallbacks: {rangeTotals.fallbackQueries || 0} · Blocked: {rangeTotals.blockedQueries || 0}
               </div>
             </div>
 
