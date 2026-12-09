@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react"
-import { Bot, ChevronDown, ChevronUp, Cpu, Filter, RefreshCw, Sparkles } from "lucide-react"
+import { Activity, Bot, ChevronDown, ChevronUp, Cpu, Filter, RefreshCw, Sparkles } from "lucide-react"
 import adminApi from "../api/adminApi"
 import { useAdminAuth } from "../context/AdminAuthContext"
 import ManualModeNotice from "../components/ManualModeNotice"
+import { SimpleBarChart } from "../components/Charts"
 
 export default function AiLogsPage() {
   const { manualMode } = useAdminAuth()
@@ -56,6 +57,10 @@ export default function AiLogsPage() {
   const today = summary?.today || {}
   const limits = summary?.limits || {}
   const rangeTotals = summary?.rangeTotals || {}
+  const rpm = summary?.rpm || {}
+  const rpmUsedNow = rpm.currentMinuteRpm || 0
+  const rpmLimit = rpm.rpmLimit || limits.rpmLimit || 30
+  const rpmPct = rpmLimit > 0 ? Math.min(100, Math.round((rpmUsedNow / rpmLimit) * 100)) : 0
   const dailyTokenLimit = limits.dailyTokenLimit || 200000
   const dailyCallLimit = limits.dailyCallLimit || 1000
   const usedTokensToday = today.totalTokens || 0
@@ -127,43 +132,59 @@ export default function AiLogsPage() {
             </div>
 
             <div className="eh-kpi">
-              <div className="eh-kpi-label">Live Groq Rate Limit</div>
-              <div className="eh-kpi-value">
-                {limits.groqRemainingTokens !== null && limits.groqRemainingTokens !== undefined
-                  ? limits.groqRemainingTokens.toLocaleString()
-                  : (limits.tpmLimit || 8000).toLocaleString()}
+              <div className="eh-kpi-label">Requests / Min (Live)</div>
+              <div
+                className="eh-kpi-value"
+                style={{
+                  color: rpmPct >= 95 ? "var(--eh-danger)" : rpmPct >= 80 ? "var(--eh-warn)" : "var(--eh-ink)"
+                }}
+              >
+                {rpmUsedNow} <span style={{ fontSize: 14, fontWeight: 600, color: "var(--eh-ink-muted)" }}>/ {rpmLimit} RPM</span>
               </div>
               <div className="eh-kpi-sub">
-                {limits.groqLimitTokens
-                  ? `Remaining / ${limits.groqLimitTokens.toLocaleString()} TPM · Reqs left: ${limits.groqRemainingRequests ?? "—"}`
-                  : `Configured limit: ${dailyTokenLimit.toLocaleString()} tokens/day`}
+                Peak (15m): {rpm.peakRpm15m || 0}/min · Queries this min: {rpm.currentMinuteQueries || 0}
               </div>
             </div>
           </div>
 
-          <div className="eh-card">
-            <div className="eh-card-header" style={{ marginBottom: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Cpu size={16} style={{ color: "var(--eh-orange-dark)" }} />
-                <strong style={{ fontSize: 14 }}>Daily Token Budget Usage</strong>
+          <div className="eh-grid eh-grid-2">
+            <div className="eh-card">
+              <div className="eh-card-header" style={{ marginBottom: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Cpu size={16} style={{ color: "var(--eh-orange-dark)" }} />
+                  <strong style={{ fontSize: 14 }}>Daily Token Budget Usage</strong>
+                </div>
+                <span className="eh-badge eh-badge-orange">
+                  {usedTokensToday.toLocaleString()} / {dailyTokenLimit.toLocaleString()} ({tokenPct}%)
+                </span>
               </div>
-              <span className="eh-badge eh-badge-orange">
-                {usedTokensToday.toLocaleString()} / {dailyTokenLimit.toLocaleString()} ({tokenPct}%)
-              </span>
+              <div style={{ height: 10, background: "var(--eh-border-soft)", borderRadius: 999, overflow: "hidden" }}>
+                <div
+                  style={{
+                    width: `${tokenPct}%`,
+                    height: "100%",
+                    background: tokenPct >= 90 ? "var(--eh-danger)" : tokenPct >= 75 ? "var(--eh-warn)" : "linear-gradient(90deg, #FF7A1A, #EA580C)"
+                  }}
+                />
+              </div>
+              <div style={{ fontSize: 12, color: "var(--eh-ink-muted)", marginTop: 8 }}>
+                Range tokens: <strong>{(rangeTotals.totalTokens || 0).toLocaleString()}</strong> · Avg latency:{" "}
+                <strong>{rangeTotals.avgLatencyMs || 0} ms</strong>
+                {limits.groqLimitTokens ? ` · Groq TPM: ${limits.groqRemainingTokens ?? "—"} / ${limits.groqLimitTokens}` : ""}
+              </div>
             </div>
-            <div style={{ height: 10, background: "var(--eh-border-soft)", borderRadius: 999, overflow: "hidden" }}>
-              <div
-                style={{
-                  width: `${tokenPct}%`,
-                  height: "100%",
-                  background: tokenPct >= 90 ? "var(--eh-danger)" : tokenPct >= 75 ? "var(--eh-warn)" : "linear-gradient(90deg, #FF7A1A, #EA580C)"
-                }}
-              />
-            </div>
-            <div style={{ fontSize: 12, color: "var(--eh-ink-muted)", marginTop: 8 }}>
-              Range total tokens: <strong>{(rangeTotals.totalTokens || 0).toLocaleString()}</strong> · Avg latency:{" "}
-              <strong>{rangeTotals.avgLatencyMs || 0} ms</strong>
-              {limits.groqUpdatedAt && ` · Last Groq header sync: ${new Date(limits.groqUpdatedAt).toLocaleTimeString()}`}
+
+            <div className="eh-card">
+              <div className="eh-card-header" style={{ marginBottom: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Activity size={16} style={{ color: "var(--eh-orange-dark)" }} />
+                  <strong style={{ fontSize: 14 }}>LLM Requests / Minute (Last 15m)</strong>
+                </div>
+                <span className={`eh-badge ${rpmPct >= 95 ? "eh-badge-danger" : rpmPct >= 80 ? "eh-badge-warn" : "eh-badge-success"}`}>
+                  {rpmUsedNow} / {rpmLimit} this min ({rpmPct}%)
+                </span>
+              </div>
+              <SimpleBarChart items={rpm.series || []} labelKey="label" valueKey="llmCalls" />
             </div>
           </div>
         </>
