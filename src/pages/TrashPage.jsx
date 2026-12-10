@@ -89,7 +89,12 @@ export default function TrashPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Trash (Soft-Deleted Records)</h1>
+        <div>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Trash (Soft-Deleted Records)</h1>
+          <div style={{ fontSize: 12.5, color: "var(--eh-ink-muted)" }}>
+            Faculty-deleted events stay recoverable for 3 days. Restoring an event also restores its teams, passes, coordinators &amp; expenses to Faculty Dashboard.
+          </div>
+        </div>
         <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)} disabled={loading}>
           <RefreshCw size={14} /> Refresh
         </button>
@@ -126,6 +131,7 @@ export default function TrashPage() {
                 <tr>
                   <th>Record</th>
                   <th>Deleted At</th>
+                  <th>Auto-Purge</th>
                   <th>Reason</th>
                   <th>Actions</th>
                 </tr>
@@ -139,6 +145,15 @@ export default function TrashPage() {
                     </td>
                     <td style={{ fontSize: 12 }}>
                       {item.deletedAt ? new Date(item.deletedAt).toLocaleString() : "—"}
+                    </td>
+                    <td style={{ fontSize: 12 }}>
+                      {item.purgeAt ? (
+                        <span className="eh-badge eh-badge-warn">
+                          {new Date(item.purgeAt).toLocaleString()}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td style={{ fontSize: 12.5 }}>{item.deleteReason || "—"}</td>
                     <td style={{ display: "flex", gap: 8 }}>
