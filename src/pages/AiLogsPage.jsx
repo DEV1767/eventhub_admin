@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react"
-import { Activity, Bot, ChevronDown, ChevronUp, Cpu, Filter, RefreshCw, Sparkles } from "lucide-react"
+import { Activity, Bot, ChevronDown, ChevronUp, Cpu, Database, Filter, RefreshCw, Sparkles } from "lucide-react"
 import adminApi from "../api/adminApi"
 import { useAdminAuth } from "../context/AdminAuthContext"
 import ManualModeNotice from "../components/ManualModeNotice"
@@ -9,7 +9,7 @@ export default function AiLogsPage() {
   const { manualMode } = useAdminAuth()
   const [range, setRange] = useState("24h")
   const [kind, setKind] = useState("all")
-  const [llmOnly, setLlmOnly] = useState(false)
+  const [sourceFilter, setSourceFilter] = useState("all") // 'all' | 'llm' | 'cache'
   const [q, setQ] = useState("")
   const [summary, setSummary] = useState(null)
   const [items, setItems] = useState([])
@@ -44,7 +44,8 @@ export default function AiLogsPage() {
     setError("")
     try {
       const params = { range, kind, limit: 25 }
-      if (llmOnly) params.llmOnly = "true"
+      if (sourceFilter === "llm") params.llmOnly = "true"
+      else if (sourceFilter === "cache") params.llmOnly = "cache"
       if (q.trim()) params.q = q.trim()
       if (cursor) params.cursor = cursor
       if (forceRefresh) params.refresh = "true"
@@ -60,7 +61,7 @@ export default function AiLogsPage() {
     } finally {
       setLoading(false)
     }
-  }, [range, kind, llmOnly, q])
+  }, [range, kind, sourceFilter, q])
 
   useEffect(() => {
     if (!manualMode) {
@@ -77,7 +78,11 @@ export default function AiLogsPage() {
   const today = summary?.today || {}
   const limits = summary?.limits || {}
   const rangeTotals = summary?.rangeTotals || {}
+  const cacheInfo = summary?.cache || null
+  const l1Cache = cacheInfo?.l1 || {}
+  const redisCache = cacheInfo?.redis || {}
   const rpm = summary?.rpm || {}
+  const formatKb = (bytes) => `${(Math.max(0, Number(bytes || 0)) / 1024).toFixed(1)} KB`
   const rpmUsedNow = rpm.currentMinuteRpm || 0
   const rpmLimit = rpm.rpmLimit || limits.rpmLimit || 30
   const rpmPct = rpmLimit > 0 ? Math.min(100, Math.round((rpmUsedNow / rpmLimit) * 100)) : 0
@@ -85,6 +90,9 @@ export default function AiLogsPage() {
   const dailyCallLimit = limits.dailyCallLimit || 1000
   const usedTokensToday = today.totalTokens || 0
   const tokenPct = dailyTokenLimit > 0 ? Math.min(100, Math.round((usedTokensToday / dailyTokenLimit) * 100)) : 0
+  const cacheHitsTotal = rangeTotals.cacheHits || 0
+  const ragLlmTotal = rangeTotals.ragLlmCalls ?? rangeTotals.llmCalls ?? 0
+  const cacheHitRate = rangeTotals.cacheHitRate ?? (cacheHitsTotal + ragLlmTotal > 0 ? Math.round((cacheHitsTotal / (cacheHitsTotal + ragLlmTotal)) * 100) : 0)
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -129,7 +137,10 @@ export default function AiLogsPage() {
             <strong>RAG Engine &amp; Redis Cache Diagnostic</strong>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               <span className={`eh-badge ${ragTest.health?.redisConnected ? "eh-badge-success" : "eh-badge-danger"}`}>
-                Redis Cache: {ragTest.health?.redisConnected ? `${ragTest.health.cachedAnswerCount} cached` : "Offline"}
+                Redis Cache: {ragTest.health?.redisConnected ? `${ragTest.health.cachedAnswerCount} keys (${formatKb(ragTest.health?.cache?.redis?.approxBytes)})` : "Offline"}
+              </span>
+              <span className="eh-badge eh-badge-muted">
+                L1 RAM: {ragTest.health?.cache?.l1?.entries ?? 0} / {ragTest.health?.cache?.l1?.maxEntries ?? 500} ({formatKb(ragTest.health?.cache?.l1?.approxBytes)})
               </span>
               <span className={`eh-badge ${ragTest.health?.qdrantOk ? "eh-badge-success" : "eh-badge-warn"}`}>
                 Qdrant: {ragTest.health?.qdrantOk ? `${ragTest.health.qdrantPoints} pts` : "Unavailable"}
@@ -195,7 +206,7 @@ export default function AiLogsPage() {
                 </span>
               </div>
               <div className="eh-kpi-sub">
-                Range: {rangeTotals.llmCalls || 0} LLM calls · {rangeTotals.totalQueries || 0} total queries
+                Range LLM: {rangeTotals.llmCalls || 0} · Cache Hits Today: {(today.cacheHits || 0).toLocaleString()} · Total: {rangeTotals.totalQueries || 0}
               </div>
             </div>
 
@@ -208,12 +219,17 @@ export default function AiLogsPage() {
             </div>
 
             <div className="eh-kpi">
-              <div className="eh-kpi-label">RAG vs Ops Agent ({range})</div>
+              <div className="eh-kpi-label">Cache Hits vs RAG LLM ({range})</div>
               <div className="eh-kpi-value">
-                {rangeTotals.ragQueries || 0} <span style={{ fontSize: 15, color: "var(--eh-ink-muted)" }}>/</span> {rangeTotals.agentQueries || 0}
+                <span style={{ color: "var(--eh-success, #059669)" }}>{cacheHitsTotal}</span>{" "}
+                <span style={{ fontSize: 15, color: "var(--eh-ink-muted)" }}>/</span>{" "}
+                <span>{ragLlmTotal}</span>{" "}
+                <span className="eh-badge eh-badge-success" style={{ fontSize: 11, verticalAlign: "middle" }}>
+                  {cacheHitRate}% saved
+                </span>
               </div>
               <div className="eh-kpi-sub">
-                Cache hits: {rangeTotals.cacheHits || 0} · Small-talk (0 tok): {rangeTotals.smallTalkHits || 0} · Fallbacks: {rangeTotals.fallbackQueries || 0} · Blocked: {rangeTotals.blockedQueries || 0}
+                L1: {rangeTotals.l1CacheHits || 0} · Redis: {rangeTotals.redisCacheHits || 0} · Coalesced: {rangeTotals.singleFlightHits || 0} · Small-talk: {rangeTotals.smallTalkHits || 0}
               </div>
             </div>
 
@@ -232,6 +248,47 @@ export default function AiLogsPage() {
               </div>
             </div>
           </div>
+
+          {cacheInfo && (
+            <div className="eh-card" style={{ display: "grid", gap: 10 }}>
+              <div className="eh-card-header" style={{ marginBottom: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Database size={16} style={{ color: "var(--eh-orange-dark)" }} />
+                  <strong style={{ fontSize: 14 }}>RAG Cache Storage &amp; Capacity</strong>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <span className="eh-badge eh-badge-muted">
+                    RAG / Agent Queries ({range}): {rangeTotals.ragQueries || 0} / {rangeTotals.agentQueries || 0}
+                  </span>
+                  <span className="eh-badge eh-badge-orange">
+                    Fallbacks: {rangeTotals.fallbackQueries || 0} · Blocked: {rangeTotals.blockedQueries || 0}
+                  </span>
+                </div>
+              </div>
+              <div className="eh-grid eh-grid-2">
+                <div style={{ padding: "10px 12px", borderRadius: 10, background: "var(--eh-bg-subtle)", border: "1px solid var(--eh-border-soft)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700 }}>
+                    <span>L1 Memory Cache (Node RAM)</span>
+                    <span className="mono">{l1Cache.entries || 0} / {l1Cache.maxEntries || 500} entries</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--eh-ink-muted)", marginTop: 4 }}>
+                    Used: <strong>{formatKb(l1Cache.approxBytes)}</strong> · TTL: <strong>{l1Cache.ttlSeconds || 60}s</strong> · In-flight shared locks: <strong>{l1Cache.inFlightCoalescingCount || 0}</strong>
+                  </div>
+                </div>
+                <div style={{ padding: "10px 12px", borderRadius: 10, background: "var(--eh-bg-subtle)", border: "1px solid var(--eh-border-soft)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700 }}>
+                    <span>L2 Redis Cache (Shared Persistence)</span>
+                    <span className="mono">
+                      {redisCache.entries || 0}{redisCache.capped ? "+" : ""} entries
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--eh-ink-muted)", marginTop: 4 }}>
+                    Est. Size: <strong>{formatKb(redisCache.approxBytes)}</strong> · Event TTL: <strong>{Math.round((redisCache.eventTtlSeconds || 1800) / 60)}m</strong> · All-Events TTL: <strong>{Math.round((redisCache.globalTtlSeconds || 600) / 60)}m</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="eh-grid eh-grid-2">
             <div className="eh-card">
@@ -291,10 +348,11 @@ export default function AiLogsPage() {
           onChange={(e) => setQ(e.target.value)}
         />
 
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-          <input type="checkbox" checked={llmOnly} onChange={(e) => setLlmOnly(e.target.checked)} />
-          LLM Calls Only
-        </label>
+        <select className="eh-select" style={{ width: 170 }} value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
+          <option value="all">All Sources</option>
+          <option value="llm">LLM Calls Only</option>
+          <option value="cache">Cache Hits Only</option>
+        </select>
 
         <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(null, false, false)}>
           <Filter size={14} /> Apply
@@ -345,8 +403,22 @@ export default function AiLogsPage() {
                               {item.kind === "agent" ? <Bot size={11} /> : <Sparkles size={11} />}
                               {item.kind.toUpperCase()}
                             </span>
-                            <span className={`eh-badge ${item.llmCalled ? "eh-badge-success" : "eh-badge-muted"}`}>
-                              {item.llmCalled ? item.model || item.provider || "LLM" : item.toolUsed || item.source || "No LLM"}
+                            <span className={`eh-badge ${
+                              item.llmCalled
+                                ? "eh-badge-success"
+                                : ["l1-cache", "redis-cache", "single-flight-cache"].includes(item.source)
+                                  ? "eh-badge-orange"
+                                  : "eh-badge-muted"
+                            }`}>
+                              {item.llmCalled
+                                ? item.model || item.provider || "LLM"
+                                : item.source === "l1-cache"
+                                  ? "L1 CACHE"
+                                  : item.source === "redis-cache"
+                                    ? "REDIS CACHE"
+                                    : item.source === "single-flight-cache"
+                                      ? "COALESCED CACHE"
+                                      : item.toolUsed || item.source || "No LLM"}
                             </span>
                           </div>
                         </td>
