@@ -15,6 +15,13 @@ export default function LiveOpsPage() {
   const [banIp, setBanIp] = useState("")
   const [banReason, setBanReason] = useState("")
   const [pausedEventsInput, setPausedEventsInput] = useState("")
+  const [billingForm, setBillingForm] = useState({
+    defaultFreeTeamLimit: 15,
+    lowFeeCommissionPercent: 5,
+    highFeeCommissionPercent: 2.5,
+    commissionThreshold: 1500
+  })
+  const [savingBilling, setSavingBilling] = useState(false)
 
   const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
@@ -29,6 +36,14 @@ export default function LiveOpsPage() {
       setRateLimits(rlRes.data?.data || {})
       if (live?.switches?.pausedEventIds) {
         setPausedEventsInput(live.switches.pausedEventIds.join(", "))
+      }
+      if (live?.billing) {
+        setBillingForm({
+          defaultFreeTeamLimit: live.billing.defaultFreeTeamLimit ?? 15,
+          lowFeeCommissionPercent: live.billing.lowFeeCommissionPercent ?? 5,
+          highFeeCommissionPercent: live.billing.highFeeCommissionPercent ?? 2.5,
+          commissionThreshold: live.billing.commissionThreshold ?? 1500
+        })
       }
     } catch (e) {
       setErr(e?.response?.data?.message || "Failed to load Live Ops")
@@ -78,6 +93,28 @@ export default function LiveOpsPage() {
     setBanReason("")
     setMsg("IP banned for 60 minutes.")
     load()
+  }
+
+  const handleSaveBilling = async (e) => {
+    e.preventDefault()
+    setSavingBilling(true)
+    setErr("")
+    setMsg("")
+    try {
+      await adminApi.put("/ops/billing", {
+        defaultFreeTeamLimit: Number(billingForm.defaultFreeTeamLimit),
+        lowFeeCommissionPercent: Number(billingForm.lowFeeCommissionPercent),
+        highFeeCommissionPercent: Number(billingForm.highFeeCommissionPercent),
+        commissionThreshold: Number(billingForm.commissionThreshold),
+        reason: "Updated free team quota & commission tiers from Live Ops"
+      })
+      setMsg("Global Free Team Size & commission rules saved.")
+      load(true)
+    } catch (e2) {
+      setErr(e2?.response?.data?.message || "Failed to update free team size config")
+    } finally {
+      setSavingBilling(false)
+    }
   }
 
   const switches = data?.switches || {}
@@ -292,6 +329,74 @@ export default function LiveOpsPage() {
                 ))
               )}
             </div>
+          </div>
+
+          <div className="eh-card">
+            <div className="eh-card-header" style={{ marginBottom: 10 }}>
+              <h2 className="eh-card-title">Global Free Team Size &amp; Commission Config</h2>
+              <span className="eh-badge eh-badge-orange">
+                Default Free Quota: {billingForm.defaultFreeTeamLimit} teams
+              </span>
+            </div>
+            <form onSubmit={handleSaveBilling} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, alignItems: "end" }}>
+              <div>
+                <label style={{ display: "block", fontSize: 11.5, fontWeight: 700, marginBottom: 4 }}>
+                  Free Team Size (Per Event)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100000"
+                  className="eh-input mono"
+                  value={billingForm.defaultFreeTeamLimit}
+                  onChange={(e) => setBillingForm((p) => ({ ...p, defaultFreeTeamLimit: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: 11.5, fontWeight: 700, marginBottom: 4 }}>
+                  Fee &lt; Threshold (%)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="50"
+                  className="eh-input mono"
+                  value={billingForm.lowFeeCommissionPercent}
+                  onChange={(e) => setBillingForm((p) => ({ ...p, lowFeeCommissionPercent: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: 11.5, fontWeight: 700, marginBottom: 4 }}>
+                  Fee &ge; Threshold (%)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="50"
+                  className="eh-input mono"
+                  value={billingForm.highFeeCommissionPercent}
+                  onChange={(e) => setBillingForm((p) => ({ ...p, highFeeCommissionPercent: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: 11.5, fontWeight: 700, marginBottom: 4 }}>
+                  Threshold Amount (₹)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="1000000"
+                  className="eh-input mono"
+                  value={billingForm.commissionThreshold}
+                  onChange={(e) => setBillingForm((p) => ({ ...p, commissionThreshold: e.target.value }))}
+                />
+              </div>
+              <button type="submit" disabled={savingBilling} className="eh-btn eh-btn-primary">
+                {savingBilling ? "Saving..." : "Save Free Team Config"}
+              </button>
+            </form>
           </div>
 
           <div className="eh-card">

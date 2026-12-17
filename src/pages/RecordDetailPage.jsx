@@ -16,6 +16,14 @@ export default function RecordDetailPage() {
   const [editJson, setEditJson] = useState("")
   const [editReason, setEditReason] = useState("")
   const [statusReason, setStatusReason] = useState("")
+  const [subForm, setSubForm] = useState({
+    plan: "pay_as_you_go",
+    customFreeTeamLimit: "",
+    durationDays: 30,
+    creditWalletAmount: 0,
+    notes: ""
+  })
+  const [eventFreeLimitInput, setEventFreeLimitInput] = useState(15)
   const [stepUp, setStepUp] = useState({ open: false, action: "", target: null, summary: "", payload: null })
 
   const load = useCallback(async (forceRefresh = false) => {
@@ -29,11 +37,23 @@ export default function RecordDetailPage() {
       setData(d)
       if (d?.record) {
         const editable = {}
-        if (type === "events") Object.assign(editable, { title: d.record.title, venue: d.record.venue, status: d.record.status, registrationStatus: d.record.registrationStatus, maxParticipants: d.record.maxParticipants })
+        if (type === "events") Object.assign(editable, { title: d.record.title, venue: d.record.venue, status: d.record.status, registrationStatus: d.record.registrationStatus, maxParticipants: d.record.maxParticipants, freeTeamLimit: d.record.freeTeamLimit ?? 15, isSubscriptionFree: Boolean(d.record.isSubscriptionFree) })
         if (type === "users") Object.assign(editable, { name: d.record.name, collegename: d.record.collegename, department: d.record.department || "", role: d.record.role })
         if (type === "registrations") Object.assign(editable, { teamName: d.record.teamName, registrationStatus: d.record.registrationStatus, paymentStatus: d.record.paymentStatus })
         if (type === "expenses") Object.assign(editable, { title: d.record.title, approvalStatus: d.record.approvalStatus, paymentStatus: d.record.paymentStatus })
         setEditJson(JSON.stringify(editable, null, 2))
+        if (type === "events") {
+          setEventFreeLimitInput(d.record.freeTeamLimit ?? 15)
+        }
+        if (type === "users") {
+          setSubForm({
+            plan: d.record.subscription?.plan || "pay_as_you_go",
+            customFreeTeamLimit: d.record.subscription?.customFreeTeamLimit ?? "",
+            durationDays: 30,
+            creditWalletAmount: 0,
+            notes: d.record.subscription?.notes || ""
+          })
+        }
       }
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load record")
@@ -158,6 +178,176 @@ export default function RecordDetailPage() {
             <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => runAction(() => adminApi.post(`/users/${id}/resend-verification`), "Verification email sent")}>Resend Verification</button>
             <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => runAction(() => adminApi.post(`/users/${id}/trigger-password-reset`), "Password reset email sent")}>Trigger Password Reset</button>
           </div>
+
+          <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--eh-border-soft)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+              <strong style={{ fontSize: 13.5 }}>Subscription &amp; Free Team Quota Override</strong>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <span className={`eh-badge ${rec.subscription?.isFreeOverride || rec.subscription?.plan !== "pay_as_you_go" ? "eh-badge-success" : "eh-badge-muted"}`}>
+                  Plan: {rec.subscription?.plan || "pay_as_you_go"}
+                  {rec.subscription?.isFreeOverride ? " (FREE)" : ""}
+                </span>
+                <span className="eh-badge eh-badge-muted">
+                  Free Team Quota: {rec.subscription?.customFreeTeamLimit ?? "Global Default (15)"}
+                </span>
+                <span className="eh-badge eh-badge-orange">
+                  Wallet: ₹{Number(rec.walletBalance || 0)}
+                </span>
+                {rec.subscription?.validUntil && (
+                  <span className="eh-badge eh-badge-muted">
+                    Valid until: {new Date(rec.subscription.validUntil).toLocaleDateString()}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+              <button
+                type="button"
+                className="eh-btn eh-btn-primary eh-btn-sm"
+                onClick={() =>
+                  runAction(
+                    () =>
+                      adminApi.post(`/users/${id}/subscription`, {
+                        plan: "free_forever",
+                        isFreeOverride: true,
+                        unlockLockedTeams: true,
+                        reason: "Admin granted permanent free subscription"
+                      }),
+                    "Granted permanent Free Subscription & unlocked pending teams"
+                  )
+                }
+              >
+                Make Subscription Free Forever
+              </button>
+              <button
+                type="button"
+                className="eh-btn eh-btn-secondary eh-btn-sm"
+                onClick={() =>
+                  runAction(
+                    () =>
+                      adminApi.post(`/users/${id}/subscription`, {
+                        plan: "pro_monthly",
+                        isFreeOverride: false,
+                        durationDays: 30,
+                        unlockLockedTeams: true,
+                        reason: "Admin granted 30-day Pro subscription"
+                      }),
+                    "Granted 30-day Pro Subscription"
+                  )
+                }
+              >
+                Grant 30-Day Pro
+              </button>
+              <button
+                type="button"
+                className="eh-btn eh-btn-secondary eh-btn-sm"
+                onClick={() =>
+                  runAction(
+                    () =>
+                      adminApi.post(`/users/${id}/subscription`, {
+                        plan: "campus_annual",
+                        isFreeOverride: false,
+                        durationDays: 365,
+                        unlockLockedTeams: true,
+                        reason: "Admin granted 1-Year Campus License"
+                      }),
+                    "Granted 1-Year Campus License"
+                  )
+                }
+              >
+                Grant 1-Year Campus
+              </button>
+              <button
+                type="button"
+                className="eh-btn eh-btn-secondary eh-btn-sm"
+                onClick={() =>
+                  runAction(
+                    () =>
+                      adminApi.post(`/users/${id}/subscription`, {
+                        plan: "pay_as_you_go",
+                        isFreeOverride: false,
+                        customFreeTeamLimit: null,
+                        reason: "Reverted to standard Pay-As-You-Go"
+                      }),
+                    "Reverted to standard Pay-As-You-Go"
+                  )
+                }
+              >
+                Reset to Pay-As-You-Go
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, alignItems: "end" }}>
+              <div>
+                <label style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Plan</label>
+                <select
+                  className="eh-select"
+                  value={subForm.plan}
+                  onChange={(e) => setSubForm((p) => ({ ...p, plan: e.target.value }))}
+                >
+                  <option value="pay_as_you_go">pay_as_you_go</option>
+                  <option value="free_forever">free_forever</option>
+                  <option value="pro_monthly">pro_monthly</option>
+                  <option value="campus_annual">campus_annual</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Custom Free Team Size</label>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Leave blank = global"
+                  className="eh-input mono"
+                  value={subForm.customFreeTeamLimit}
+                  onChange={(e) => setSubForm((p) => ({ ...p, customFreeTeamLimit: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Duration (Days)</label>
+                <input
+                  type="number"
+                  min="1"
+                  className="eh-input mono"
+                  value={subForm.durationDays}
+                  onChange={(e) => setSubForm((p) => ({ ...p, durationDays: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Grant Wallet Credit (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  className="eh-input mono"
+                  value={subForm.creditWalletAmount}
+                  onChange={(e) => setSubForm((p) => ({ ...p, creditWalletAmount: e.target.value }))}
+                />
+              </div>
+              <button
+                type="button"
+                className="eh-btn eh-btn-primary eh-btn-sm"
+                onClick={() =>
+                  runAction(
+                    () =>
+                      adminApi.post(`/users/${id}/subscription`, {
+                        plan: subForm.plan,
+                        isFreeOverride: subForm.plan === "free_forever",
+                        customFreeTeamLimit:
+                          subForm.customFreeTeamLimit === "" ? null : Number(subForm.customFreeTeamLimit),
+                        durationDays: Number(subForm.durationDays) || 30,
+                        creditWalletAmount: Number(subForm.creditWalletAmount) || 0,
+                        unlockLockedTeams: true,
+                        notes: subForm.notes,
+                        reason: "Custom admin subscription / wallet grant"
+                      }),
+                    "Custom subscription & quota settings applied"
+                  )
+                }
+              >
+                Apply Custom Plan
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -171,7 +361,53 @@ export default function RecordDetailPage() {
             </div>
           </div>
           <div style={{ fontSize: 13, marginBottom: 10 }}>
-            Registered: <strong>{rec.registeredCount} / {rec.maxParticipants}</strong> · Total Budget: <strong>₹{rec.budget?.totalSpent || 0} / ₹{rec.budget?.totalAllocated || 0}</strong>
+            Registered: <strong>{rec.registeredCount} / {rec.maxParticipants}</strong> · Total Budget: <strong>₹{rec.budget?.totalSpent || 0} / ₹{rec.budget?.totalAllocated || 0}</strong> · Free Team Quota: <strong>{rec.freeTeamLimit ?? 15}</strong> {rec.isSubscriptionFree && <span className="eh-badge eh-badge-success" style={{ marginLeft: 6 }}>FREE EVENT OVERRIDE</span>}
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12, padding: 10, borderRadius: 10, background: "var(--eh-bg-subtle)" }}>
+            <label style={{ fontSize: 12, fontWeight: 700 }}>Event Free Team Size:</label>
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              className="eh-input mono"
+              style={{ width: 100 }}
+              value={eventFreeLimitInput}
+              onChange={(e) => setEventFreeLimitInput(e.target.value)}
+            />
+            <button
+              type="button"
+              className="eh-btn eh-btn-secondary eh-btn-sm"
+              onClick={() =>
+                runAction(
+                  () =>
+                    adminApi.post(`/events/${id}/subscription`, {
+                      freeTeamLimit: Number(eventFreeLimitInput),
+                      unlockLockedTeams: true
+                    }),
+                  `Event free team size updated to ${eventFreeLimitInput}`
+                )
+              }
+            >
+              Update Team Limit
+            </button>
+            <button
+              type="button"
+              className={`eh-btn eh-btn-sm ${rec.isSubscriptionFree ? "eh-btn-secondary" : "eh-btn-primary"}`}
+              onClick={() =>
+                runAction(
+                  () =>
+                    adminApi.post(`/events/${id}/subscription`, {
+                      isSubscriptionFree: !rec.isSubscriptionFree,
+                      unlockLockedTeams: true
+                    }),
+                  !rec.isSubscriptionFree
+                    ? "Event marked FREE (0% platform fee & unlocked all teams)"
+                    : "Restored standard event commission rules"
+                )
+              }
+            >
+              {rec.isSubscriptionFree ? "Restore Commission Rules" : "Make Event Subscription Free"}
+            </button>
           </div>
           <div style={{ display: "grid", gap: 8 }}>
             {(rec.budget?.categories || []).map((c) => {

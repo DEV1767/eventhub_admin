@@ -229,7 +229,7 @@ export default function AiLogsPage() {
                 </span>
               </div>
               <div className="eh-kpi-sub">
-                L1: {rangeTotals.l1CacheHits || 0} · Redis: {rangeTotals.redisCacheHits || 0} · Coalesced: {rangeTotals.singleFlightHits || 0} · Small-talk: {rangeTotals.smallTalkHits || 0}
+                L1: {rangeTotals.l1CacheHits || 0} · Redis: {rangeTotals.redisCacheHits || 0} · Semantic: {rangeTotals.semanticCacheHits || 0} · Coalesced: {rangeTotals.singleFlightHits || 0}
               </div>
             </div>
 
@@ -406,7 +406,7 @@ export default function AiLogsPage() {
                             <span className={`eh-badge ${
                               item.llmCalled
                                 ? "eh-badge-success"
-                                : ["l1-cache", "redis-cache", "single-flight-cache"].includes(item.source)
+                                : ["l1-cache", "redis-cache", "semantic-cache", "single-flight-cache"].includes(item.source)
                                   ? "eh-badge-orange"
                                   : "eh-badge-muted"
                             }`}>
@@ -416,9 +416,11 @@ export default function AiLogsPage() {
                                   ? "L1 CACHE"
                                   : item.source === "redis-cache"
                                     ? "REDIS CACHE"
-                                    : item.source === "single-flight-cache"
-                                      ? "COALESCED CACHE"
-                                      : item.toolUsed || item.source || "No LLM"}
+                                    : item.source === "semantic-cache"
+                                      ? "SEMANTIC CACHE"
+                                      : item.source === "single-flight-cache"
+                                        ? "COALESCED CACHE"
+                                        : item.toolUsed || item.source || "No LLM"}
                             </span>
                           </div>
                         </td>
