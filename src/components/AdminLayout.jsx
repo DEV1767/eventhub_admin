@@ -13,6 +13,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  PhoneCall,
   Radio,
   RefreshCw,
   Search,
@@ -137,6 +138,9 @@ export default function AdminLayout() {
           </NavLink>
           <NavLink to="/admin/wallet-monitor" className={navLinkClass}>
             <Wallet size={17} /> Wallet &amp; Razorpay
+          </NavLink>
+          <NavLink to="/admin/inquiries" className={navLinkClass}>
+            <PhoneCall size={17} /> Call Bookings &amp; Contact
           </NavLink>
           <NavLink to="/admin/audit" className={navLinkClass}>
             <History size={17} /> Audit Trail
