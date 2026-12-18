@@ -442,7 +442,7 @@ export default function WalletMonitorPage() {
                           </span>
                         </td>
                         <td className="mono" style={{ fontSize: 11.5 }}>
-                          <div>{t.razorpayPaymentId || "—"}</div>
+                          <div>{t.transactionId || t.razorpayPaymentId || "—"}</div>
                           <div style={{ color: "var(--eh-ink-muted)" }}>{t.razorpayOrderId || ""}</div>
                         </td>
                       </tr>
