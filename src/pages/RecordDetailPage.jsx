@@ -24,6 +24,7 @@ export default function RecordDetailPage() {
     notes: ""
   })
   const [eventFreeLimitInput, setEventFreeLimitInput] = useState(15)
+  const [walletForm, setWalletForm] = useState({ mode: "credit", amount: "", reason: "" })
   const [stepUp, setStepUp] = useState({ open: false, action: "", target: null, summary: "", payload: null })
 
   const load = useCallback(async (forceRefresh = false) => {
@@ -347,6 +348,65 @@ export default function RecordDetailPage() {
                 Apply Custom Plan
               </button>
             </div>
+
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px dashed var(--eh-border-soft)" }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 8 }}>
+                Direct Wallet Balance Control (Current: ₹{Number(rec.walletBalance || 0).toLocaleString("en-IN")})
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, alignItems: "end" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Action Mode</label>
+                  <select
+                    className="eh-select"
+                    value={walletForm.mode}
+                    onChange={(e) => setWalletForm((p) => ({ ...p, mode: e.target.value }))}
+                  >
+                    <option value="credit">Add Credit (+)</option>
+                    <option value="deduct">Deduct Balance (-)</option>
+                    <option value="set">Set Exact Balance (=)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Amount (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 500"
+                    className="eh-input mono"
+                    value={walletForm.amount}
+                    onChange={(e) => setWalletForm((p) => ({ ...p, amount: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 700, marginBottom: 3 }}>Reason</label>
+                  <input
+                    type="text"
+                    placeholder="Optional audit note"
+                    className="eh-input"
+                    value={walletForm.reason}
+                    onChange={(e) => setWalletForm((p) => ({ ...p, reason: e.target.value }))}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="eh-btn eh-btn-secondary eh-btn-sm"
+                  onClick={() =>
+                    runAction(
+                      () =>
+                        adminApi.post(`/users/${id}/wallet`, {
+                          mode: walletForm.mode,
+                          amount: Number(walletForm.amount || 0),
+                          reason: walletForm.reason
+                        }),
+                      "Wallet balance updated"
+                    )
+                  }
+                >
+                  Update Wallet
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -485,6 +545,49 @@ export default function RecordDetailPage() {
           </div>
         </div>
       </div>
+
+      {type === "users" && (data.related?.walletTransactions || []).length > 0 && (
+        <div className="eh-card">
+          <h2 className="eh-card-title" style={{ marginBottom: 10 }}>
+            Wallet Transaction History ({data.related.walletTransactions.length})
+          </h2>
+          <div style={{ overflowX: "auto" }}>
+            <table className="eh-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Type</th>
+                  <th>Method</th>
+                  <th>Amount</th>
+                  <th>Balance After</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.related.walletTransactions.map((tx) => (
+                  <tr key={tx._id}>
+                    <td style={{ fontSize: 12, whiteSpace: "nowrap" }}>{new Date(tx.createdAt).toLocaleString()}</td>
+                    <td>
+                      <span className={`eh-badge ${tx.type === "credit" ? "eh-badge-success" : "eh-badge-warn"}`}>
+                        {tx.type}
+                      </span>
+                    </td>
+                    <td><span className="eh-badge eh-badge-muted">{tx.paymentMethod}</span></td>
+                    <td className="mono" style={{ fontWeight: 700 }}>
+                      {tx.type === "credit" ? "+" : "-"}₹{Number(tx.amount || 0).toLocaleString("en-IN")}
+                    </td>
+                    <td className="mono">₹{Number(tx.balanceAfter || 0).toLocaleString("en-IN")}</td>
+                    <td style={{ fontSize: 12 }}>
+                      {tx.description || "—"}
+                      {tx.razorpayPaymentId && <span className="mono" style={{ color: "var(--eh-ink-muted)", marginLeft: 6 }}>({tx.razorpayPaymentId})</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {type === "users" && (data.related?.recentRequests || []).length > 0 && (
         <div className="eh-card">

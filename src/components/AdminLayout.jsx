@@ -21,6 +21,7 @@ import {
   Trash2,
   UserCheck,
   Users,
+  Wallet,
   X,
   Zap
 } from "lucide-react"
@@ -133,6 +134,9 @@ export default function AdminLayout() {
           </NavLink>
           <NavLink to="/admin/ai-logs" className={navLinkClass}>
             <Bot size={17} /> AI &amp; RAG Queries
+          </NavLink>
+          <NavLink to="/admin/wallet-monitor" className={navLinkClass}>
+            <Wallet size={17} /> Wallet &amp; Razorpay
           </NavLink>
           <NavLink to="/admin/audit" className={navLinkClass}>
             <History size={17} /> Audit Trail
