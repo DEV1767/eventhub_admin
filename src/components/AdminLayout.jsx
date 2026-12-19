@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   BarChart3,
   Bot,
+  Bug,
   Calendar,
   CreditCard,
   FileText,
@@ -123,6 +124,9 @@ export default function AdminLayout() {
           </NavLink>
           <NavLink to="/admin/error-groups" className={navLinkClass}>
             <AlertTriangle size={17} /> Error Groups
+          </NavLink>
+          <NavLink to="/admin/issues" className={navLinkClass}>
+            <Bug size={17} /> Issue Reports
           </NavLink>
           <NavLink to="/admin/trace" className={navLinkClass}>
             <Activity size={17} /> Request Trace

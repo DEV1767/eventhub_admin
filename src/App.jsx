@@ -18,6 +18,7 @@ import AiLogsPage from "./pages/AiLogsPage"
 import WalletMonitorPage from "./pages/WalletMonitorPage"
 import InquiriesPage from "./pages/InquiriesPage"
 import ServerLoadPage from "./pages/ServerLoadPage"
+import IssueReportsPage from "./pages/IssueReportsPage"
 
 function RequireAdminAuth({ children }) {
   const { admin, loading } = useAdminAuth()
@@ -51,6 +52,7 @@ export default function App() {
           <Route path="server-load" element={<ServerLoadPage />} />
           <Route path="endpoints" element={<EndpointsPage />} />
           <Route path="error-groups" element={<ErrorsPage />} />
+          <Route path="issues" element={<IssueReportsPage />} />
           <Route path="trace" element={<TracePage />} />
           <Route path="trace/:requestId" element={<TracePage />} />
           <Route path="logs" element={<LogsPage key="app-logs" scope="app" title="Main App Logs" />} />

@@ -84,10 +84,10 @@ export default function AiLogsPage() {
   const rpm = summary?.rpm || {}
   const formatKb = (bytes) => `${(Math.max(0, Number(bytes || 0)) / 1024).toFixed(1)} KB`
   const rpmUsedNow = rpm.currentMinuteRpm || 0
-  const rpmLimit = rpm.rpmLimit || limits.rpmLimit || 30
+  const rpmLimit = rpm.rpmLimit || limits.rpmLimit || 10
   const rpmPct = rpmLimit > 0 ? Math.min(100, Math.round((rpmUsedNow / rpmLimit) * 100)) : 0
   const dailyTokenLimit = limits.dailyTokenLimit || 200000
-  const dailyCallLimit = limits.dailyCallLimit || 1000
+  const dailyCallLimit = limits.dailyCallLimit || 100
   const usedTokensToday = today.totalTokens || 0
   const tokenPct = dailyTokenLimit > 0 ? Math.min(100, Math.round((usedTokensToday / dailyTokenLimit) * 100)) : 0
   const cacheHitsTotal = rangeTotals.cacheHits || 0
