@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react"
-import adminApi, { setAdminCsrfToken, setSessionExpiredHandler } from "../api/adminApi"
+import adminApi, { setAdminCsrfToken, setAdminSessionToken, setSessionExpiredHandler } from "../api/adminApi"
 
 const AdminAuthContext = createContext(null)
 
@@ -49,6 +49,7 @@ export function AdminAuthProvider({ children }) {
     } catch {
       setAdmin(null)
       setAdminCsrfToken(null)
+      setAdminSessionToken(null)
     } finally {
       setLoading(false)
     }
@@ -64,7 +65,8 @@ export function AdminAuthProvider({ children }) {
 
   const login = async (email, password) => {
     const res = await adminApi.post("/auth/login", { email, password })
-    const { admin: adminUser, csrfToken } = res.data?.data || {}
+    const { admin: adminUser, csrfToken, sessionToken } = res.data?.data || {}
+    setAdminSessionToken(sessionToken || null)
     setAdminCsrfToken(csrfToken || null)
     setAdmin(adminUser || null)
     setSessionExpired(false)
@@ -75,6 +77,7 @@ export function AdminAuthProvider({ children }) {
     try {
       await adminApi.post("/auth/logout")
     } finally {
+      setAdminSessionToken(null)
       setAdminCsrfToken(null)
       setAdmin(null)
     }

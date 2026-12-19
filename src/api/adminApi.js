@@ -55,8 +55,10 @@ const switchAdminFailoverOrigin = (failedBaseUrl) => {
   return `${nextOrigin}/api/v1/admin`
 }
 
-// Keep CSRF token ONLY in memory (never localStorage)
+// Keep CSRF & session tokens only in memory / tab-scoped sessionStorage (never localStorage)
+const ADMIN_SESSION_STORAGE_KEY = "eh_admin_session_token"
 let inMemoryCsrfToken = null
+let inMemorySessionToken = null
 let onSessionExpiredCallback = null
 
 export const setAdminCsrfToken = (token) => {
@@ -64,6 +66,33 @@ export const setAdminCsrfToken = (token) => {
 }
 
 export const getAdminCsrfToken = () => inMemoryCsrfToken
+
+export const setAdminSessionToken = (token) => {
+  inMemorySessionToken = token || null
+  try {
+    if (typeof window !== "undefined") {
+      if (inMemorySessionToken) {
+        window.sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, inMemorySessionToken)
+      } else {
+        window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY)
+      }
+    }
+  } catch {}
+}
+
+export const getAdminSessionToken = () => {
+  if (inMemorySessionToken) return inMemorySessionToken
+  try {
+    if (typeof window !== "undefined") {
+      const saved = window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY)
+      if (saved) {
+        inMemorySessionToken = saved
+        return saved
+      }
+    }
+  } catch {}
+  return null
+}
 
 export const setSessionExpiredHandler = (fn) => {
   onSessionExpiredCallback = fn
@@ -82,6 +111,10 @@ export const adminApi = axios.create({
 
 adminApi.interceptors.request.use((config) => {
   const method = (config.method || "get").toUpperCase()
+  const sessionToken = getAdminSessionToken()
+  if (sessionToken && !config.headers["Authorization"]) {
+    config.headers["Authorization"] = `Bearer ${sessionToken}`
+  }
   if (!["GET", "HEAD", "OPTIONS"].includes(method) && inMemoryCsrfToken) {
     config.headers["X-CSRF-Token"] = inMemoryCsrfToken
   }
@@ -110,6 +143,7 @@ adminApi.interceptors.response.use(
 
     if (status === 401 && !url.includes("/auth/login") && typeof onSessionExpiredCallback === "function") {
       inMemoryCsrfToken = null
+      setAdminSessionToken(null)
       onSessionExpiredCallback()
     }
     return Promise.reject(error)
