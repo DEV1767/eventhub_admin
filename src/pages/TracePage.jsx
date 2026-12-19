@@ -97,6 +97,7 @@ export default function TracePage() {
                     HTTP {log.status}
                   </span>
                   {log.pinned && <span className="eh-badge eh-badge-orange">Pinned</span>}
+                  {log.serverName && <span className="eh-badge eh-badge-muted mono">{log.serverName}</span>}
                 </div>
                 <div className="mono" style={{ fontSize: 12, color: "var(--eh-ink-muted)", marginTop: 4 }}>
                   requestId: {log.requestId} · {new Date(log.timestamp).toLocaleString()}
@@ -131,8 +132,9 @@ export default function TracePage() {
                 )}
               </div>
               <div style={{ padding: 12, background: "var(--eh-bg-subtle)", borderRadius: 12 }}>
-                <div className="eh-kpi-label">Client IP</div>
-                <div className="mono" style={{ fontWeight: 700, fontSize: 13 }}>{log.ip || "—"}</div>
+                <div className="eh-kpi-label">Served By</div>
+                <div className="mono" style={{ fontWeight: 700, fontSize: 13 }}>{log.serverName || "—"}</div>
+                <div style={{ fontSize: 11.5, color: "var(--eh-ink-muted)", marginTop: 2 }}>IP: {log.ip || "—"}</div>
               </div>
               <div style={{ padding: 12, background: "var(--eh-bg-subtle)", borderRadius: 12 }}>
                 <div className="eh-kpi-label">Affected Refs</div>

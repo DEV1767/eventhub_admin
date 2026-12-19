@@ -14,7 +14,8 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
     status: searchParams.get("status") || "",
     category: "",
     userId: "",
-    ip: ""
+    ip: "",
+    serverName: searchParams.get("serverName") || ""
   })
   const [items, setItems] = useState([])
   const [nextCursor, setNextCursor] = useState(null)
@@ -277,6 +278,7 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
         <input className="eh-input" placeholder="Category (Auth, Database...)" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })} />
         <input className="eh-input" placeholder="User ID" value={filters.userId} onChange={(e) => setFilters({ ...filters, userId: e.target.value })} />
         <input className="eh-input" placeholder="Client IP" value={filters.ip} onChange={(e) => setFilters({ ...filters, ip: e.target.value })} />
+        <input className="eh-input" placeholder="Server (render-server-1...)" value={filters.serverName} onChange={(e) => setFilters({ ...filters, serverName: e.target.value })} />
         <button type="button" className="eh-btn eh-btn-primary" onClick={() => loadLogs(null, false)}>
           <Filter size={14} /> Apply Filters
         </button>
@@ -297,6 +299,7 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
                   <tr>
                     <th>Time</th>
                     <th>Endpoint</th>
+                    <th>Server</th>
                     <th>Status</th>
                     <th>Duration</th>
                     <th>User</th>
@@ -322,6 +325,9 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
                       <td>
                         <span className="eh-badge eh-badge-orange" style={{ marginRight: 6 }}>{log.method}</span>
                         <span className="mono" style={{ fontSize: 12.5 }}>{log.route}</span>
+                      </td>
+                      <td>
+                        <span className="eh-badge eh-badge-muted mono">{log.serverName || "—"}</span>
                       </td>
                       <td>
                         <span className={`eh-badge ${log.status >= 500 ? "eh-badge-danger" : log.status >= 400 ? "eh-badge-warn" : "eh-badge-success"}`}>
@@ -391,10 +397,11 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
                     </tr>
                     {isExpanded && (
                       <tr>
-                        <td colSpan={7} style={{ background: "var(--eh-bg-subtle)" }}>
+                        <td colSpan={8} style={{ background: "var(--eh-bg-subtle)" }}>
                           <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 12 }}>
                             <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                               <span><strong>requestId:</strong> <code className="mono">{log.requestId}</code></span>
+                              <span><strong>Server:</strong> <code className="mono">{log.serverName || "—"}</code></span>
                               <span><strong>IP:</strong> <code className="mono">{log.ip || "—"}</code></span>
                               <span><strong>Role:</strong> {log.role || "anonymous"}</span>
                               {log.errorFingerprint && <span><strong>Fingerprint:</strong> <code className="mono">{log.errorFingerprint}</code></span>}

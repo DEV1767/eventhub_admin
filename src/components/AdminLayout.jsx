@@ -115,8 +115,11 @@ export default function AdminLayout() {
           <NavLink to="/admin/ops" className={navLinkClass}>
             <Radio size={17} /> Live Ops
           </NavLink>
+          <NavLink to="/admin/server-load" className={navLinkClass}>
+            <Server size={17} /> Server Load
+          </NavLink>
           <NavLink to="/admin/endpoints" className={navLinkClass}>
-            <Server size={17} /> Endpoints
+            <Activity size={17} /> Endpoints
           </NavLink>
           <NavLink to="/admin/error-groups" className={navLinkClass}>
             <AlertTriangle size={17} /> Error Groups

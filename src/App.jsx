@@ -17,6 +17,7 @@ import LiveOpsPage from "./pages/LiveOpsPage"
 import AiLogsPage from "./pages/AiLogsPage"
 import WalletMonitorPage from "./pages/WalletMonitorPage"
 import InquiriesPage from "./pages/InquiriesPage"
+import ServerLoadPage from "./pages/ServerLoadPage"
 
 function RequireAdminAuth({ children }) {
   const { admin, loading } = useAdminAuth()
@@ -47,6 +48,7 @@ export default function App() {
           <Route index element={<Navigate to="/admin/overview" replace />} />
           <Route path="overview" element={<OverviewPage />} />
           <Route path="ops" element={<LiveOpsPage />} />
+          <Route path="server-load" element={<ServerLoadPage />} />
           <Route path="endpoints" element={<EndpointsPage />} />
           <Route path="error-groups" element={<ErrorsPage />} />
           <Route path="trace" element={<TracePage />} />
