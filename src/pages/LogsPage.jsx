@@ -278,7 +278,7 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
         <input className="eh-input" placeholder="Category (Auth, Database...)" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })} />
         <input className="eh-input" placeholder="User ID" value={filters.userId} onChange={(e) => setFilters({ ...filters, userId: e.target.value })} />
         <input className="eh-input" placeholder="Client IP" value={filters.ip} onChange={(e) => setFilters({ ...filters, ip: e.target.value })} />
-        <input className="eh-input" placeholder="Server (render-server-1...)" value={filters.serverName} onChange={(e) => setFilters({ ...filters, serverName: e.target.value })} />
+        <input className="eh-input" placeholder="Server (server-1, server-2...)" value={filters.serverName} onChange={(e) => setFilters({ ...filters, serverName: e.target.value })} />
         <button type="button" className="eh-btn eh-btn-primary" onClick={() => loadLogs(null, false)}>
           <Filter size={14} /> Apply Filters
         </button>
