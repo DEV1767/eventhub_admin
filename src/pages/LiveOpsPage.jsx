@@ -4,6 +4,14 @@ import adminApi from "../api/adminApi"
 import { useAdminAuth } from "../context/AdminAuthContext"
 import ManualModeNotice from "../components/ManualModeNotice"
 
+function toLocalDateTimeInput(ts) {
+  if (!ts) return ""
+  const d = new Date(Number(ts))
+  if (Number.isNaN(d.getTime())) return ""
+  const pad = (n) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export default function LiveOpsPage() {
   const { manualMode } = useAdminAuth()
   const [data, setData] = useState(null)
@@ -15,6 +23,9 @@ export default function LiveOpsPage() {
   const [banIp, setBanIp] = useState("")
   const [banReason, setBanReason] = useState("")
   const [pausedEventsInput, setPausedEventsInput] = useState("")
+  const [maintenanceUntilInput, setMaintenanceUntilInput] = useState("")
+  const [maintenanceMessageInput, setMaintenanceMessageInput] = useState("")
+  const [savingMaintenanceConfig, setSavingMaintenanceConfig] = useState(false)
   const [billingForm, setBillingForm] = useState({
     defaultFreeTeamLimit: 15,
     lowFeeCommissionPercent: 5,
@@ -36,6 +47,10 @@ export default function LiveOpsPage() {
       setRateLimits(rlRes.data?.data || {})
       if (live?.switches?.pausedEventIds) {
         setPausedEventsInput(live.switches.pausedEventIds.join(", "))
+      }
+      if (live?.switches) {
+        setMaintenanceUntilInput(toLocalDateTimeInput(live.switches.maintenanceUntil))
+        setMaintenanceMessageInput(live.switches.maintenanceMessage || "")
       }
       if (live?.billing) {
         setBillingForm({
@@ -82,6 +97,55 @@ export default function LiveOpsPage() {
       load()
     } catch (e) {
       setErr(e?.response?.data?.message || "Switch update failed")
+    }
+  }
+
+  const handleSaveMaintenanceConfig = async (e) => {
+    e.preventDefault()
+    setSavingMaintenanceConfig(true)
+    setMsg("")
+    setErr("")
+    try {
+      const parsedTs = maintenanceUntilInput
+        ? new Date(maintenanceUntilInput).getTime()
+        : null
+      if (maintenanceUntilInput && (!Number.isFinite(parsedTs) || parsedTs <= 0)) {
+        setErr("Please enter a valid expected return date and time.")
+        setSavingMaintenanceConfig(false)
+        return
+      }
+      await adminApi.post("/ops/switches", {
+        maintenanceUntil: parsedTs,
+        maintenanceMessage: maintenanceMessageInput.trim(),
+        reason: "Updated maintenance schedule & message from Live Ops"
+      })
+      setMsg("Maintenance schedule and message saved.")
+      load(true)
+    } catch (e2) {
+      setErr(e2?.response?.data?.message || "Failed to save maintenance schedule")
+    } finally {
+      setSavingMaintenanceConfig(false)
+    }
+  }
+
+  const handleClearMaintenanceConfig = async () => {
+    setSavingMaintenanceConfig(true)
+    setMsg("")
+    setErr("")
+    try {
+      await adminApi.post("/ops/switches", {
+        maintenanceUntil: null,
+        maintenanceMessage: "",
+        reason: "Cleared maintenance schedule & message from Live Ops"
+      })
+      setMaintenanceUntilInput("")
+      setMaintenanceMessageInput("")
+      setMsg("Maintenance schedule and message cleared.")
+      load(true)
+    } catch (e2) {
+      setErr(e2?.response?.data?.message || "Failed to clear maintenance schedule")
+    } finally {
+      setSavingMaintenanceConfig(false)
     }
   }
 
@@ -198,6 +262,55 @@ export default function LiveOpsPage() {
                     </button>
                   </div>
                 ))}
+
+                <form
+                  onSubmit={handleSaveMaintenanceConfig}
+                  style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", background: "var(--eh-bg-subtle)", borderRadius: 10 }}
+                >
+                  <div style={{ fontSize: 12.5, fontWeight: 700 }}>Maintenance Countdown &amp; Message</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: 11, color: "var(--eh-ink-muted)", marginBottom: 4 }}>
+                        Expected Return Date &amp; Time
+                      </label>
+                      <input
+                        type="datetime-local"
+                        className="eh-input"
+                        value={maintenanceUntilInput}
+                        onChange={(e) => setMaintenanceUntilInput(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: 11, color: "var(--eh-ink-muted)", marginBottom: 4 }}>
+                        Maintenance Message (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        className="eh-input"
+                        placeholder="e.g. Upgrading registration servers..."
+                        value={maintenanceMessageInput}
+                        onChange={(e) => setMaintenanceMessageInput(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                    <button
+                      type="button"
+                      className="eh-btn eh-btn-secondary eh-btn-sm"
+                      disabled={savingMaintenanceConfig}
+                      onClick={handleClearMaintenanceConfig}
+                    >
+                      Clear
+                    </button>
+                    <button
+                      type="submit"
+                      className="eh-btn eh-btn-primary eh-btn-sm"
+                      disabled={savingMaintenanceConfig}
+                    >
+                      {savingMaintenanceConfig ? "Saving..." : "Save Schedule"}
+                    </button>
+                  </div>
+                </form>
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 12px", background: "var(--eh-bg-subtle)", borderRadius: 10 }}>
                   <div>
