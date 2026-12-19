@@ -18,7 +18,7 @@ const TYPE_LABEL = {
   contact: "Contact Us"
 }
 
-export default function InquiriesPage() {
+export default function InquiriesPage({ defaultTypeFilter = "all" }) {
   const { manualMode } = useAdminAuth()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -27,7 +27,11 @@ export default function InquiriesPage() {
 
   const [q, setQ] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
-  const [typeFilter, setTypeFilter] = useState("all")
+  const [typeFilter, setTypeFilter] = useState(defaultTypeFilter)
+
+  useEffect(() => {
+    setTypeFilter(defaultTypeFilter)
+  }, [defaultTypeFilter])
 
   const [editingItem, setEditingItem] = useState(null)
   const [editStatus, setEditStatus] = useState("new")

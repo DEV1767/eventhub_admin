@@ -57,6 +57,8 @@ export default function App() {
           <Route path="ai-logs" element={<AiLogsPage />} />
           <Route path="wallet-monitor" element={<WalletMonitorPage />} />
           <Route path="inquiries" element={<InquiriesPage />} />
+          <Route path="book-calls" element={<InquiriesPage defaultTypeFilter="book_call" />} />
+          <Route path="book-call" element={<InquiriesPage defaultTypeFilter="book_call" />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="manage/:type" element={<RecordsPage />} />
           <Route path="records/:type/:id" element={<RecordDetailPage />} />
