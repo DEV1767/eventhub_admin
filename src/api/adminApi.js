@@ -60,6 +60,7 @@ const ADMIN_SESSION_STORAGE_KEY = "eh_admin_session_token"
 let inMemoryCsrfToken = null
 let inMemorySessionToken = null
 let onSessionExpiredCallback = null
+let onStepUpRequiredCallback = null
 
 export const setAdminCsrfToken = (token) => {
   inMemoryCsrfToken = token || null
@@ -96,6 +97,10 @@ export const getAdminSessionToken = () => {
 
 export const setSessionExpiredHandler = (fn) => {
   onSessionExpiredCallback = fn
+}
+
+export const setStepUpHandler = (fn) => {
+  onStepUpRequiredCallback = fn
 }
 
 const initialOrigin = getStickyAdminOrigin()
@@ -139,6 +144,33 @@ adminApi.interceptors.response.use(
         config.baseURL = nextBaseUrl
         return adminApi.request(config)
       }
+    }
+
+    const data = error?.response?.data
+    if (
+      status === 403 &&
+      data?.code === "STEPUP_REQUIRED" &&
+      data?.action &&
+      !config?._retriedStepUp &&
+      !url.includes("/stepup/") &&
+      typeof onStepUpRequiredCallback === "function"
+    ) {
+      try {
+        const token = await onStepUpRequiredCallback({
+          action: data.action,
+          target: data.target || { type: data.action },
+          summary: data.summary || data.action
+        })
+        if (token) {
+          config._retriedStepUp = true
+          config.headers = config.headers || {}
+          config.headers["X-StepUp-Token"] = token
+          return adminApi.request(config)
+        }
+      } catch {
+        // User cancelled or OTP verification dismissed
+      }
+      return Promise.reject(error)
     }
 
     if (status === 401 && !url.includes("/auth/login") && typeof onSessionExpiredCallback === "function") {
