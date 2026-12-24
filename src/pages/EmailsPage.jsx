@@ -78,7 +78,7 @@ export default function EmailsPage() {
         <div className="eh-kpi">
           <div className="eh-kpi-label">Sent Today</div>
           <div className="eh-kpi-value">{data?.today?.sent ?? 0}</div>
-          <div className="eh-kpi-sub">Daily limit: {data?.today?.dailyLimit ?? 300}</div>
+          <div className="eh-kpi-sub">Daily limit: {data?.today?.dailyLimit ?? 600}</div>
         </div>
         <div className="eh-kpi">
           <div className="eh-kpi-label">Failed Today</div>
@@ -129,8 +129,12 @@ export default function EmailsPage() {
                         </span>
                       </td>
                       <td>{item.retryCount}</td>
-                      <td style={{ maxWidth: 240, fontSize: 12, color: "var(--eh-danger)" }}>{item.error || "—"}</td>
-                      <td>
+                      <td style={{ maxWidth: 280, minWidth: 180, fontSize: 11.5, color: "var(--eh-danger)", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.45 }}>
+                        {item.error ? (
+                          <div style={{ maxHeight: 84, overflowY: "auto", paddingRight: 4 }}>{item.error}</div>
+                        ) : "—"}
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>
                         {canResend ? (
                           <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => handleResend(item._id)}>
                             <Send size={12} /> Resend

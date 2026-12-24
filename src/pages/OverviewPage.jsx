@@ -214,7 +214,7 @@ export default function OverviewPage() {
               <div className="eh-card-header">
                 <h2 className="eh-card-title">Email Delivery Gauge (Today)</h2>
                 <span className="eh-badge eh-badge-orange">
-                  {data?.emails?.sentToday || 0} / {data?.emails?.dailyLimit || 300}
+                  {data?.emails?.sentToday || 0} / {data?.emails?.dailyLimit || 600}
                 </span>
               </div>
               <div style={{ height: 12, background: "var(--eh-border-soft)", borderRadius: 999, overflow: "hidden", marginBottom: 12 }}>
