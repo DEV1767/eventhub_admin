@@ -62,6 +62,59 @@ let inMemorySessionToken = null
 let onSessionExpiredCallback = null
 let onStepUpRequiredCallback = null
 
+// Global in-flight request tracking & duplicate-mutation guard
+let pendingTotalCount = 0
+let pendingMutatingCount = 0
+const pendingListeners = new Set()
+const inFlightMutationKeys = new Set()
+
+const notifyPendingListeners = () => {
+  const state = { total: pendingTotalCount, mutating: pendingMutatingCount }
+  pendingListeners.forEach((fn) => {
+    try {
+      fn(state)
+    } catch {}
+  })
+}
+
+export const subscribePendingRequests = (listener) => {
+  if (typeof listener !== "function") return () => {}
+  pendingListeners.add(listener)
+  listener({ total: pendingTotalCount, mutating: pendingMutatingCount })
+  return () => {
+    pendingListeners.delete(listener)
+  }
+}
+
+const buildMutationKey = (config) => {
+  const method = String(config?.method || "get").toUpperCase()
+  const url = String(config?.url || "")
+  let bodyStr = ""
+  if (config?.data !== undefined && config?.data !== null) {
+    try {
+      bodyStr = typeof config.data === "string" ? config.data : JSON.stringify(config.data)
+    } catch {
+      bodyStr = ""
+    }
+  }
+  return `${method}:${url}:${bodyStr}`
+}
+
+const finalizeRequestTracking = (config) => {
+  if (!config || !config._tracked) return
+  config._tracked = false
+  pendingTotalCount = Math.max(0, pendingTotalCount - 1)
+  if (config._trackedMutating) {
+    pendingMutatingCount = Math.max(0, pendingMutatingCount - 1)
+    config._trackedMutating = false
+  }
+  if (config._mutationKey) {
+    inFlightMutationKeys.delete(config._mutationKey)
+    config._mutationKey = null
+  }
+  notifyPendingListeners()
+}
+
 export const setAdminCsrfToken = (token) => {
   inMemoryCsrfToken = token || null
 }
@@ -116,21 +169,56 @@ export const adminApi = axios.create({
 
 adminApi.interceptors.request.use((config) => {
   const method = (config.method || "get").toUpperCase()
+  const url = String(config.url || "")
+  const isMutation = !["GET", "HEAD", "OPTIONS"].includes(method)
   const sessionToken = getAdminSessionToken()
   if (sessionToken && !config.headers["Authorization"]) {
     config.headers["Authorization"] = `Bearer ${sessionToken}`
   }
-  if (!["GET", "HEAD", "OPTIONS"].includes(method) && inMemoryCsrfToken) {
+  if (isMutation && inMemoryCsrfToken) {
     config.headers["X-CSRF-Token"] = inMemoryCsrfToken
   }
+
+  // Block accidental double-submit of identical in-flight mutations
+  const skipDedup =
+    !isMutation ||
+    config._retriedStepUp ||
+    config._retriedFailover ||
+    url.includes("/stepup/") ||
+    url.includes("/logs/jobs/")
+  if (!skipDedup) {
+    const mKey = buildMutationKey(config)
+    if (inFlightMutationKeys.has(mKey)) {
+      const dupErr = new Error("Request is already being processed. Please wait.")
+      dupErr.code = "DUPLICATE_INFLIGHT"
+      dupErr.response = {
+        status: 409,
+        data: { message: "Request is already being processed. Please wait." }
+      }
+      return Promise.reject(dupErr)
+    }
+    inFlightMutationKeys.add(mKey)
+    config._mutationKey = mKey
+  }
+
+  config._tracked = true
+  config._trackedMutating = isMutation
+  pendingTotalCount += 1
+  if (isMutation) pendingMutatingCount += 1
+  notifyPendingListeners()
+
   return config
 })
 
 adminApi.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    finalizeRequestTracking(response?.config)
+    return response
+  },
   async (error) => {
-    const status = error?.response?.status
     const config = error?.config
+    finalizeRequestTracking(config)
+    const status = error?.response?.status
     const url = config?.url || ""
     const isNetworkOrGateway = !error?.response || [502, 503, 504].includes(status)
     const method = String(config?.method || "get").toUpperCase()

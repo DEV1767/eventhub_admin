@@ -14,6 +14,7 @@ export default function TrashPage() {
   const [items, setItems] = useState([])
   const [hasLoaded, setHasLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [restoringId, setRestoringId] = useState(null)
   const [error, setError] = useState("")
   const [msg, setMsg] = useState("")
   const [purgeTarget, setPurgeTarget] = useState(null)
@@ -56,6 +57,8 @@ export default function TrashPage() {
   }, [load])
 
   const handleRestore = async (id) => {
+    if (restoringId) return
+    setRestoringId(id)
     setError("")
     setMsg("")
     try {
@@ -64,6 +67,8 @@ export default function TrashPage() {
       load()
     } catch (err) {
       setError(err?.response?.data?.message || "Restore failed")
+    } finally {
+      setRestoringId(null)
     }
   }
 
@@ -157,8 +162,18 @@ export default function TrashPage() {
                     </td>
                     <td style={{ fontSize: 12.5 }}>{item.deleteReason || "—"}</td>
                     <td style={{ display: "flex", gap: 8 }}>
-                      <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => handleRestore(item._id)}>
-                        <RotateCcw size={13} /> Restore
+                      <button
+                        type="button"
+                        className="eh-btn eh-btn-secondary eh-btn-sm"
+                        disabled={restoringId === item._id}
+                        onClick={() => handleRestore(item._id)}
+                      >
+                        {restoringId === item._id ? (
+                          <RefreshCw size={13} className="eh-spin" />
+                        ) : (
+                          <RotateCcw size={13} />
+                        )}
+                        {restoringId === item._id ? "Restoring..." : "Restore"}
                       </button>
                       <button
                         type="button"

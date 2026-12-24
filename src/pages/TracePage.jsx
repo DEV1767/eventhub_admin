@@ -13,6 +13,7 @@ export default function TracePage() {
   const [queryId, setQueryId] = useState(paramId || "")
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [busyAction, setBusyAction] = useState("")
   const [error, setError] = useState("")
 
   const fetchTrace = async (rid) => {
@@ -48,15 +49,29 @@ export default function TracePage() {
   const log = data?.log
 
   const handlePinToggle = async () => {
-    if (!log) return
-    await adminApi.post(`/logs/${encodeURIComponent(log.requestId)}/${log.pinned ? "unpin" : "pin"}`)
-    fetchTrace(log.requestId)
+    if (!log || busyAction) return
+    setBusyAction("pin")
+    try {
+      await adminApi.post(`/logs/${encodeURIComponent(log.requestId)}/${log.pinned ? "unpin" : "pin"}`)
+      await fetchTrace(log.requestId)
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to update pin state")
+    } finally {
+      setBusyAction("")
+    }
   }
 
   const handleDelete = async () => {
-    if (!log || !window.confirm(`Delete log ${log.requestId}?`)) return
-    await adminApi.delete(`/logs/${encodeURIComponent(log.requestId)}`)
-    navigate("/admin/logs")
+    if (!log || busyAction || !window.confirm(`Delete log ${log.requestId}?`)) return
+    setBusyAction("delete")
+    try {
+      await adminApi.delete(`/logs/${encodeURIComponent(log.requestId)}`)
+      navigate("/admin/logs")
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to delete log")
+    } finally {
+      setBusyAction("")
+    }
   }
 
   return (
@@ -105,12 +120,12 @@ export default function TracePage() {
               </div>
 
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={handlePinToggle}>
+                <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" disabled={Boolean(busyAction)} onClick={handlePinToggle}>
                   {log.pinned ? <PinOff size={14} /> : <Pin size={14} />}
-                  {log.pinned ? "Unpin" : "Pin"}
+                  {busyAction === "pin" ? "Updating..." : log.pinned ? "Unpin" : "Pin"}
                 </button>
-                <button type="button" className="eh-btn eh-btn-danger eh-btn-sm" onClick={handleDelete}>
-                  <Trash2 size={14} /> Delete Log
+                <button type="button" className="eh-btn eh-btn-danger eh-btn-sm" disabled={Boolean(busyAction)} onClick={handleDelete}>
+                  <Trash2 size={14} /> {busyAction === "delete" ? "Deleting..." : "Delete Log"}
                 </button>
               </div>
             </div>

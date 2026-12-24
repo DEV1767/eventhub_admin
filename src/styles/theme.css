@@ -515,6 +515,65 @@ textarea {
   display: none;
 }
 
+/* Global Loading & Spinner Feedback */
+@keyframes eh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.eh-spin {
+  animation: eh-spin 0.85s linear infinite;
+}
+
+@keyframes eh-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.eh-top-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(255, 107, 0, 0.16);
+  overflow: hidden;
+  z-index: 200;
+  pointer-events: none;
+}
+
+.eh-top-progress::after {
+  content: "";
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(90deg, #FF9E44 0%, #EA580C 100%);
+  animation: eh-progress-slide 1.1s ease-in-out infinite;
+}
+
+.eh-processing-pill {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border-radius: 999px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.28);
+  z-index: 190;
+  pointer-events: none;
+}
+
 @media (max-width: 1024px) {
   .eh-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -16,6 +16,7 @@ export default function ErrorsPage() {
   const [dataAsOf, setDataAsOf] = useState("")
   const [hasLoaded, setHasLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [resolvingId, setResolvingId] = useState(null)
   const [error, setError] = useState("")
 
   const load = useCallback(async (forceRefresh = false) => {
@@ -53,11 +54,16 @@ export default function ErrorsPage() {
   }, [load])
 
   const handleToggleResolve = async (g) => {
+    const key = g._id || g.fingerprint
+    if (resolvingId === key) return
+    setResolvingId(key)
     try {
       await adminApi.post(`/error-groups/${g._id}/${g.resolved ? "unresolve" : "resolve"}`)
       load()
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to update error group")
+    } finally {
+      setResolvingId(null)
     }
   }
 
@@ -152,10 +158,21 @@ export default function ErrorsPage() {
                       <button
                         type="button"
                         className="eh-btn eh-btn-secondary eh-btn-sm"
+                        disabled={resolvingId === (g._id || g.fingerprint)}
                         onClick={() => handleToggleResolve(g)}
                       >
-                        {g.resolved ? <RotateCcw size={13} /> : <CheckCircle2 size={13} />}
-                        {g.resolved ? "Reopen" : "Resolve"}
+                        {resolvingId === (g._id || g.fingerprint) ? (
+                          <RefreshCw size={13} className="eh-spin" />
+                        ) : g.resolved ? (
+                          <RotateCcw size={13} />
+                        ) : (
+                          <CheckCircle2 size={13} />
+                        )}
+                        {resolvingId === (g._id || g.fingerprint)
+                          ? "Updating..."
+                          : g.resolved
+                            ? "Reopen"
+                            : "Resolve"}
                       </button>
                     </td>
                   </tr>

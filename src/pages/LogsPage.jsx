@@ -28,6 +28,7 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
   // Delete-by-filter / Clear-all / Purge-DB modal state
   const [loggingStatus, setLoggingStatus] = useState(null)
   const [loggingBusy, setLoggingBusy] = useState(false)
+  const [busyRowKey, setBusyRowKey] = useState("")
   const [durationMins, setDurationMins] = useState("60")
   const [dryRunInfo, setDryRunInfo] = useState(null)
   const [clearModalOpen, setClearModalOpen] = useState(false)
@@ -76,12 +77,16 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
   }, [loadLogs])
 
   const startDryRunDelete = async () => {
+    if (busyRowKey) return
+    setBusyRowKey("dryRun")
     setError("")
     try {
       const res = await adminApi.post("/logs/delete-by-filter", { dryRun: true, filter: filters })
       setDryRunInfo(res.data?.data || null)
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to count matching logs")
+    } finally {
+      setBusyRowKey("")
     }
   }
 
@@ -192,8 +197,8 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
           <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => loadLogs(null, false, true)} disabled={loading}>
             <RefreshCw size={14} /> Refresh
           </button>
-          <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={startDryRunDelete}>
-            <Trash2 size={14} /> Delete Filtered
+          <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" disabled={Boolean(busyRowKey)} onClick={startDryRunDelete}>
+            <Trash2 size={14} /> {busyRowKey === "dryRun" ? "Counting..." : "Delete Filtered"}
           </button>
           <button type="button" className="eh-btn eh-btn-danger eh-btn-sm" onClick={() => setPurgeModalOpen(true)}>
             <Trash2 size={14} /> Delete Logs from DB
@@ -372,25 +377,47 @@ export default function LogsPage({ scope = "app", title = "Main App Logs" }) {
                           <button
                             type="button"
                             className="eh-btn eh-btn-secondary eh-btn-sm"
+                            disabled={busyRowKey === `pin:${log.requestId}` || busyRowKey === `del:${log.requestId}`}
                             onClick={async () => {
-                              await adminApi.post(`/logs/${log.requestId}/${log.pinned ? "unpin" : "pin"}`)
-                              loadLogs(null, false)
+                              setBusyRowKey(`pin:${log.requestId}`)
+                              try {
+                                await adminApi.post(`/logs/${log.requestId}/${log.pinned ? "unpin" : "pin"}`)
+                                await loadLogs(null, false)
+                              } catch (err) {
+                                setError(err?.response?.data?.message || "Failed to update pin state")
+                              } finally {
+                                setBusyRowKey("")
+                              }
                             }}
                             title={log.pinned ? "Unpin" : "Pin permanently"}
                           >
-                            {log.pinned ? <PinOff size={13} /> : <Pin size={13} />}
+                            {busyRowKey === `pin:${log.requestId}` ? (
+                              <RefreshCw size={13} className="eh-spin" />
+                            ) : log.pinned ? (
+                              <PinOff size={13} />
+                            ) : (
+                              <Pin size={13} />
+                            )}
                           </button>
                           <button
                             type="button"
                             className="eh-btn eh-btn-secondary eh-btn-sm"
+                            disabled={busyRowKey === `pin:${log.requestId}` || busyRowKey === `del:${log.requestId}`}
                             onClick={async () => {
                               if (!window.confirm(`Delete log ${log.requestId}?`)) return
-                              await adminApi.delete(`/logs/${log.requestId}`)
-                              loadLogs(null, false)
+                              setBusyRowKey(`del:${log.requestId}`)
+                              try {
+                                await adminApi.delete(`/logs/${log.requestId}`)
+                                await loadLogs(null, false)
+                              } catch (err) {
+                                setError(err?.response?.data?.message || "Failed to delete log")
+                              } finally {
+                                setBusyRowKey("")
+                              }
                             }}
                             title="Delete log"
                           >
-                            <Trash2 size={13} />
+                            {busyRowKey === `del:${log.requestId}` ? <RefreshCw size={13} className="eh-spin" /> : <Trash2 size={13} />}
                           </button>
                         </div>
                       </td>

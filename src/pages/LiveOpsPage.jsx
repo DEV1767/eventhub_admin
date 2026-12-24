@@ -33,6 +33,7 @@ export default function LiveOpsPage() {
     commissionThreshold: 1500
   })
   const [savingBilling, setSavingBilling] = useState(false)
+  const [busyAction, setBusyAction] = useState("")
 
   const load = useCallback(async (forceRefresh = false) => {
     setLoading(true)
@@ -88,15 +89,18 @@ export default function LiveOpsPage() {
   }, [paused, manualMode, load])
 
   const toggleSwitch = async (patch, label) => {
-    if (!window.confirm(`Confirm switch update: ${label}?`)) return
+    if (busyAction || !window.confirm(`Confirm switch update: ${label}?`)) return
+    setBusyAction(`switch:${label}`)
     setMsg("")
     setErr("")
     try {
       await adminApi.post("/ops/switches", { ...patch, reason: `Live Ops toggle: ${label}` })
       setMsg(`Updated ${label}. Takes effect across instances within ~10s.`)
-      load()
+      await load()
     } catch (e) {
       setErr(e?.response?.data?.message || "Switch update failed")
+    } finally {
+      setBusyAction("")
     }
   }
 
@@ -151,12 +155,21 @@ export default function LiveOpsPage() {
 
   const handleBanIp = async (e) => {
     e.preventDefault()
-    if (!banIp.trim() || !banReason.trim()) return
-    await adminApi.post("/ops/ban-ip", { ip: banIp.trim(), reason: banReason.trim(), durationMinutes: 60 })
-    setBanIp("")
-    setBanReason("")
-    setMsg("IP banned for 60 minutes.")
-    load()
+    if (busyAction || !banIp.trim() || !banReason.trim()) return
+    setBusyAction("banIp")
+    setErr("")
+    setMsg("")
+    try {
+      await adminApi.post("/ops/ban-ip", { ip: banIp.trim(), reason: banReason.trim(), durationMinutes: 60 })
+      setBanIp("")
+      setBanReason("")
+      setMsg("IP banned for 60 minutes.")
+      await load()
+    } catch (e2) {
+      setErr(e2?.response?.data?.message || "Failed to ban IP")
+    } finally {
+      setBusyAction("")
+    }
   }
 
   const handleSaveBilling = async (e) => {
@@ -383,12 +396,20 @@ export default function LiveOpsPage() {
                     <button
                       type="button"
                       className="eh-btn eh-btn-secondary eh-btn-sm"
+                      disabled={busyAction === `unblock:${b.ip}`}
                       onClick={async () => {
-                        await adminApi.post("/ops/unblock-ip", { ip: b.ip })
-                        load()
+                        setBusyAction(`unblock:${b.ip}`)
+                        try {
+                          await adminApi.post("/ops/unblock-ip", { ip: b.ip })
+                          await load()
+                        } catch (e2) {
+                          setErr(e2?.response?.data?.message || "Failed to unblock IP")
+                        } finally {
+                          setBusyAction("")
+                        }
                       }}
                     >
-                      Unblock
+                      {busyAction === `unblock:${b.ip}` ? "Unblocking..." : "Unblock"}
                     </button>
                   </div>
                 ))
@@ -412,12 +433,20 @@ export default function LiveOpsPage() {
                           key={decision}
                           type="button"
                           className="eh-btn eh-btn-secondary eh-btn-sm"
+                          disabled={Boolean(busyAction)}
                           onClick={async () => {
-                            await adminApi.post(`/ops/needs-review/${u._id}/resolve`, { decision })
-                            load()
+                            setBusyAction(`review:${u._id}:${decision}`)
+                            try {
+                              await adminApi.post(`/ops/needs-review/${u._id}/resolve`, { decision })
+                              await load()
+                            } catch (e2) {
+                              setErr(e2?.response?.data?.message || "Failed to resolve review")
+                            } finally {
+                              setBusyAction("")
+                            }
                           }}
                         >
-                          {decision}
+                          {busyAction === `review:${u._id}:${decision}` ? "Saving..." : decision}
                         </button>
                       ))}
                     </div>

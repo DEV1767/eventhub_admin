@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { NavLink, Outlet, useNavigate } from "react-router-dom"
 import {
   Activity,
@@ -11,6 +11,7 @@ import {
   FileText,
   Hand,
   History,
+  Loader2,
   LogOut,
   Mail,
   Menu,
@@ -28,7 +29,7 @@ import {
   Zap
 } from "lucide-react"
 import { useAdminAuth } from "../context/AdminAuthContext"
-import adminApi from "../api/adminApi"
+import adminApi, { subscribePendingRequests } from "../api/adminApi"
 
 export default function AdminLayout() {
   const { admin, logout, manualMode, toggleManualMode } = useAdminAuth()
@@ -39,6 +40,11 @@ export default function AdminLayout() {
   const [searchResults, setSearchResults] = useState(null)
   const [searching, setSearching] = useState(false)
   const [refreshingCache, setRefreshingCache] = useState(false)
+  const [pendingState, setPendingState] = useState({ total: 0, mutating: 0 })
+
+  useEffect(() => {
+    return subscribePendingRequests(setPendingState)
+  }, [])
 
   const handleSyncRefresh = async () => {
     setRefreshingCache(true)
@@ -87,6 +93,13 @@ export default function AdminLayout() {
 
   return (
     <div className="eh-shell">
+      {pendingState.total > 0 && <div className="eh-top-progress" aria-label="Loading" />}
+      {pendingState.mutating > 0 && (
+        <div className="eh-processing-pill" role="status" aria-live="polite">
+          <Loader2 size={15} className="eh-spin" />
+          Processing request...
+        </div>
+      )}
       <aside className={`eh-sidebar ${sidebarOpen ? "open" : ""}`}>
         <div className="eh-brand-header">
           <div className="eh-brand-logo">EH</div>

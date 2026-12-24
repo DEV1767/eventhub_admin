@@ -112,8 +112,8 @@ export default function OverviewPage() {
             {paused ? "Auto-Poll Off (30s)" : "Pause Poll"}
           </button>
 
-          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" onClick={() => load(true)}>
-            <RefreshCw size={14} /> Refresh
+          <button type="button" className="eh-btn eh-btn-primary eh-btn-sm" disabled={loading} onClick={() => load(true)}>
+            <RefreshCw size={14} className={loading ? "eh-spin" : ""} /> {loading ? "Loading..." : "Refresh"}
           </button>
         </div>
       </div>
@@ -140,7 +140,11 @@ export default function OverviewPage() {
             disabled={loggingBusy}
             onClick={() => toggleLogging(data.loggingStatus.mode === "full" ? "errors_only" : "full")}
           >
-            {data.loggingStatus.mode === "full" ? "Switch to Silent (Errors Only)" : "Start Full Logging (1h)"}
+            {loggingBusy
+              ? "Updating..."
+              : data.loggingStatus.mode === "full"
+                ? "Switch to Silent (Errors Only)"
+                : "Start Full Logging (1h)"}
           </button>
         </div>
       )}

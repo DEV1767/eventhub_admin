@@ -10,6 +10,7 @@ export default function EmailsPage() {
   const [data, setData] = useState(null)
   const [hasLoaded, setHasLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [resendingId, setResendingId] = useState(null)
   const [msg, setMsg] = useState("")
   const [err, setErr] = useState("")
 
@@ -42,6 +43,8 @@ export default function EmailsPage() {
   }, [load])
 
   const handleResend = async (id) => {
+    if (resendingId) return
+    setResendingId(id)
     setMsg("")
     setErr("")
     try {
@@ -50,6 +53,8 @@ export default function EmailsPage() {
       load()
     } catch (e) {
       setErr(e?.response?.data?.message || "Resend failed")
+    } finally {
+      setResendingId(null)
     }
   }
 
@@ -136,8 +141,14 @@ export default function EmailsPage() {
                       </td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         {canResend ? (
-                          <button type="button" className="eh-btn eh-btn-secondary eh-btn-sm" onClick={() => handleResend(item._id)}>
-                            <Send size={12} /> Resend
+                          <button
+                            type="button"
+                            className="eh-btn eh-btn-secondary eh-btn-sm"
+                            disabled={resendingId === item._id}
+                            onClick={() => handleResend(item._id)}
+                          >
+                            {resendingId === item._id ? <RefreshCw size={12} className="eh-spin" /> : <Send size={12} />}
+                            {resendingId === item._id ? "Sending..." : "Resend"}
                           </button>
                         ) : (
                           <span style={{ fontSize: 11.5, color: "var(--eh-ink-faint)" }}>—</span>
