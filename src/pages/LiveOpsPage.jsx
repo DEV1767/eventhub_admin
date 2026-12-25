@@ -30,7 +30,8 @@ export default function LiveOpsPage() {
     defaultFreeTeamLimit: 15,
     lowFeeCommissionPercent: 4,
     highFeeCommissionPercent: 2,
-    commissionThreshold: 1500
+    commissionThreshold: 1500,
+    hallPassResendLimit: 3
   })
   const [savingBilling, setSavingBilling] = useState(false)
   const [busyAction, setBusyAction] = useState("")
@@ -58,7 +59,8 @@ export default function LiveOpsPage() {
           defaultFreeTeamLimit: live.billing.defaultFreeTeamLimit ?? 15,
           lowFeeCommissionPercent: live.billing.lowFeeCommissionPercent ?? 4,
           highFeeCommissionPercent: live.billing.highFeeCommissionPercent ?? 2,
-          commissionThreshold: live.billing.commissionThreshold ?? 1500
+          commissionThreshold: live.billing.commissionThreshold ?? 1500,
+          hallPassResendLimit: live.billing.hallPassResendLimit ?? 3
         })
       }
     } catch (e) {
@@ -183,9 +185,10 @@ export default function LiveOpsPage() {
         lowFeeCommissionPercent: Number(billingForm.lowFeeCommissionPercent),
         highFeeCommissionPercent: Number(billingForm.highFeeCommissionPercent),
         commissionThreshold: Number(billingForm.commissionThreshold),
-        reason: "Updated free team quota & commission tiers from Live Ops"
+        hallPassResendLimit: Number(billingForm.hallPassResendLimit),
+        reason: "Updated free team quota, commission tiers & hall pass resend limit from Live Ops"
       })
-      setMsg("Global Free Team Size & commission rules saved.")
+      setMsg("Global Free Team Size, commission & hall pass resend limit saved.")
       load(true)
     } catch (e2) {
       setErr(e2?.response?.data?.message || "Failed to update free team size config")
@@ -475,9 +478,9 @@ export default function LiveOpsPage() {
 
           <div className="eh-card">
             <div className="eh-card-header" style={{ marginBottom: 10 }}>
-              <h2 className="eh-card-title">Global Free Team Size &amp; Commission Config</h2>
+              <h2 className="eh-card-title">Global Free Team Size, Commission &amp; Pass Limits</h2>
               <span className="eh-badge eh-badge-orange">
-                Default Free Quota: {billingForm.defaultFreeTeamLimit} teams
+                Quota: {billingForm.defaultFreeTeamLimit} teams · Pass Resends: {billingForm.hallPassResendLimit}
               </span>
             </div>
             <form onSubmit={handleSaveBilling} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, alignItems: "end" }}>
@@ -535,8 +538,21 @@ export default function LiveOpsPage() {
                   onChange={(e) => setBillingForm((p) => ({ ...p, commissionThreshold: e.target.value }))}
                 />
               </div>
+              <div>
+                <label style={{ display: "block", fontSize: 11.5, fontWeight: 700, marginBottom: 4 }}>
+                  Hall Pass Resend Limit
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  className="eh-input mono"
+                  value={billingForm.hallPassResendLimit}
+                  onChange={(e) => setBillingForm((p) => ({ ...p, hallPassResendLimit: e.target.value }))}
+                />
+              </div>
               <button type="submit" disabled={savingBilling} className="eh-btn eh-btn-primary">
-                {savingBilling ? "Saving..." : "Save Free Team Config"}
+                {savingBilling ? "Saving..." : "Save Limits Config"}
               </button>
             </form>
           </div>
