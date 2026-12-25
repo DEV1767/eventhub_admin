@@ -28,8 +28,8 @@ export default function LiveOpsPage() {
   const [savingMaintenanceConfig, setSavingMaintenanceConfig] = useState(false)
   const [billingForm, setBillingForm] = useState({
     defaultFreeTeamLimit: 15,
-    lowFeeCommissionPercent: 5,
-    highFeeCommissionPercent: 2.5,
+    lowFeeCommissionPercent: 4,
+    highFeeCommissionPercent: 2,
     commissionThreshold: 1500
   })
   const [savingBilling, setSavingBilling] = useState(false)
@@ -56,8 +56,8 @@ export default function LiveOpsPage() {
       if (live?.billing) {
         setBillingForm({
           defaultFreeTeamLimit: live.billing.defaultFreeTeamLimit ?? 15,
-          lowFeeCommissionPercent: live.billing.lowFeeCommissionPercent ?? 5,
-          highFeeCommissionPercent: live.billing.highFeeCommissionPercent ?? 2.5,
+          lowFeeCommissionPercent: live.billing.lowFeeCommissionPercent ?? 4,
+          highFeeCommissionPercent: live.billing.highFeeCommissionPercent ?? 2,
           commissionThreshold: live.billing.commissionThreshold ?? 1500
         })
       }
